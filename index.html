@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ギフトスワイプ試作</title>
+<meta name="claude:search" content="実在のギフト候補カードを、なし・普通・あり・最高の4段階でスワイプして、好みのタイプやカテゴリ、テイスト、ちょうどいい価格をまとめる試作アプリ。最初に対象（レディース・メンズ）と予算を選べ、途中から好みに近い候補とまだ聞いていない候補を混ぜて出す。まとめの画面はリンクでそのまま相手に共有でき、受け取った人も自分で試せる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#160f11);--ink:light-dark(#1d1718,#f6eeee);--sub:light-dark(#6b5d5f,#b9aaac);
+--red:#e23b2e;--red2:light-dark(#c42a1f,#ff6a5c);--gold:#ffc93c;--card:light-dark(#fff,#241a1c);
+--line:light-dark(#eadfdf,#3a2c2f);--soft:light-dark(#fbefed,#2a1d20);--nope:light-dark(#6a7080,#a6adbd);--mid:light-dark(#b9a89f,#7d6e68)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif;font-weight:700;line-height:1.2;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+a{color:var(--red2)}
+.top{background:var(--red);color:#fff;padding:22px max(5vw,16px) 70px;position:relative;overflow:hidden}
+.top h1{font-size:clamp(30px,5vw,46px)}
+.top p{margin:6px 0 0;max-width:36em;opacity:.95}
+.top svg.rib{position:absolute;right:-30px;top:-20px;width:260px;opacity:.9;pointer-events:none}
+.wrap{max-width:1120px;margin:-52px auto 0;padding:0 max(4vw,16px) 48px;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:28px;align-items:start;position:relative}
+@media(max-width:880px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.app{background:var(--card);border-radius:28px;box-shadow:0 18px 50px -20px rgba(80,10,10,.45);padding:18px;position:relative;overflow:hidden;border:1px solid var(--line);min-height:640px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.who{font-size:14px;color:var(--sub)}.who b{color:var(--ink)}
+.link{background:none;border:0;color:var(--red2);font-size:14px;padding:10px 4px;text-decoration:underline}
+.prog{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:13px;color:var(--sub)}
+.prog span{flex:1;height:6px;background:var(--soft);border-radius:9px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--red);width:0;transition:width .3s}
+.deck{position:relative;height:470px}
+.gc{position:absolute;inset:0;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;user-select:none;touch-action:none;box-shadow:0 10px 24px -14px rgba(0,0,0,.35)}
+.gc.back{transform:scale(.95) translateY(12px);opacity:.7;pointer-events:none}
+.art{flex:1;display:grid;place-items:center;position:relative;overflow:hidden}
+.art>svg{width:72%;max-height:250px}
+.dots{position:absolute;top:10px;left:14px;right:14px;display:flex;gap:5px}
+.dots i{flex:1;height:4px;border-radius:4px;background:rgba(0,0,0,.18)}
+.dots i.on{background:rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.cap{position:absolute;left:12px;bottom:10px;font-size:12px;background:rgba(255,255,255,.85);color:#3a2a2a;border-radius:99px;padding:2px 10px}
+.meta{padding:12px 16px 14px;border-top:1px solid var(--line);position:relative}
+.meta .br{font-size:13px;color:var(--sub)}
+.meta h3{font-size:19px;padding-right:48px}
+.meta .sd{margin:4px 0 0;font-size:14.5px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:13px;align-items:center}
+.tag{background:var(--soft);border-radius:99px;padding:2px 10px}
+.price{font-weight:700;color:var(--red2);font-size:15px}
+.more{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:700}
+.stamp{position:absolute;top:30px;padding:4px 12px;border:3px solid;border-radius:12px;font:700 22px "Zen Maru Gothic",sans-serif;opacity:0;pointer-events:none}
+.stamp.yes{left:18px;color:var(--red);border-color:var(--red);transform:rotate(-10deg)}
+.stamp.no{right:18px;color:var(--nope);border-color:var(--nope);transform:rotate(10deg)}
+.stamp.love{left:50%;top:auto;bottom:16px;transform:translateX(-50%);color:#b98500;border-color:var(--gold);background:rgba(255,255,255,.8)}
+.stamp.mid{left:50%;transform:translateX(-50%);color:var(--mid);border-color:var(--mid);background:rgba(255,255,255,.8)}
+.ctl{display:grid;grid-template-columns:44px repeat(4,minmax(0,1fr));gap:8px;margin-top:14px;align-items:center}
+.ctl button{border:0;border-radius:16px;min-height:52px;font-weight:700;font-size:15px}
+.ctl small{display:block;font-weight:400;font-size:11px;opacity:.8}
+.b-undo{background:none;border:1px solid var(--line)!important;font-size:12px!important;color:var(--sub);min-height:44px!important;border-radius:50%!important;height:44px}
+.b-no{background:var(--soft);color:var(--nope)}
+.b-mid{background:var(--soft);color:var(--ink)}
+.b-yes{background:var(--red);color:#fff}
+.b-love{background:var(--gold);color:#3a2700}
+.hint{text-align:center;font-size:13px;color:var(--sub);margin:10px 0 0}
+.toast{position:fixed;left:18px;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;transform:translateY(160%);transition:transform .2s;z-index:4}
+.toast.on{transform:none}
+.toast button{background:var(--gold);color:#3a2700;border:0;border-radius:10px;min-height:40px;padding:0 12px;font-weight:700}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;overscroll-behavior:contain;padding-bottom:calc(22px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:20px 18px 22px;box-shadow:0 -14px 30px -18px rgba(0,0,0,.4);transform:translateY(105%);transition:transform .25s;z-index:6;max-height:85vh;max-height:85dvh;overflow-y:auto}
+.sheet.on{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.38)}
+.sheet h3{font-size:19px}
+.sheet p{margin:4px 0 12px;font-size:14px;color:var(--sub)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--soft);border-radius:99px;padding:8px 14px;min-height:44px;font-size:15px}
+.chip.mine{border-color:var(--gold)}
+.chip.skip{background:none;color:var(--sub)}
+.free{display:flex;gap:8px;margin-top:12px}
+.free input{flex:1;font-size:16px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink)}
+.free button{min-height:44px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:700;padding:0 14px}
+.sheet .note{margin-top:8px}
+.detail{position:fixed;inset:0;max-width:560px;margin:0 auto;overscroll-behavior:contain;background:var(--card);z-index:5;overflow:auto;transform:translateY(102%);transition:transform .25s;display:flex;flex-direction:column}
+.detail.on{transform:none}
+.dhead{display:flex;justify-content:space-between;align-items:center;padding:10px 12px 0}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;margin:8px 12px 0;border-radius:18px}
+.gal div{flex:0 0 100%;scroll-snap-align:start;display:grid;place-items:center;height:250px;position:relative}
+.gal svg{width:66%;max-height:220px}
+.gal .cap{bottom:12px}
+.dbody{padding:14px 18px 8px;flex:1}
+.dbody h2{font-size:22px;margin:2px 0 6px}
+.dbody p{margin:8px 0}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px;margin:10px 0}
+.facts dt{color:var(--sub)}.facts dd{margin:0}
+.dctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 18px 18px;position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line)}
+.dctl button{border:0;border-radius:14px;min-height:48px;font-weight:700}
+.side h2{font-size:clamp(22px,3vw,28px)}
+.side>p{color:var(--sub);margin:6px 0 16px;font-size:15px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:16px}
+.panel h3{font-size:17px;margin-bottom:10px}
+.type{background:var(--red);color:#fff;border-radius:22px;padding:18px;margin-bottom:16px}
+.type small{opacity:.9}
+.type h3{font-size:clamp(24px,3.4vw,32px);margin:2px 0 6px}
+.type p{margin:0;font-size:15px}
+.groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:520px){.groups{grid-template-columns:minmax(0,1fr)}}
+.groups>div{background:var(--soft);border-radius:14px;padding:10px 12px}
+.groups h4{margin:0 0 6px;font-size:14px}
+.groups .g1 h4{color:var(--red2)}.groups .g3 h4{color:var(--nope)}
+.groups ul{margin:0;padding:0;list-style:none;font-size:14px}
+.groups li{padding:2px 0}
+.groups li span{color:var(--sub);font-size:12px}
+.div{display:grid;grid-template-columns:6.5em minmax(0,1fr);align-items:center;gap:10px;font-size:14px;margin:6px 0}
+.div .t{display:grid;grid-template-columns:1fr 1fr;height:14px}
+.div .l{display:flex;justify-content:flex-end;border-right:2px solid var(--line)}
+.div .l i{background:var(--nope);border-radius:7px 0 0 7px;height:100%}
+.div .r i{display:block;background:var(--red);border-radius:0 7px 7px 0;height:100%}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-left:calc(6.5em + 10px)}
+.strip{position:relative;height:46px;margin:6px 4px 0}
+.strip .ln{position:absolute;left:0;right:0;top:20px;height:6px;background:var(--soft);border-radius:6px}
+.strip .bd{position:absolute;top:14px;height:18px;background:rgba(226,59,46,.18);border:1.5px solid var(--red);border-radius:9px}
+.strip .pt{position:absolute;top:17px;width:12px;height:12px;border-radius:50%;margin-left:-6px;border:2px solid var(--card)}
+.strip .tk{position:absolute;top:34px;font-size:11.5px;color:var(--sub);transform:translateX(-50%);white-space:nowrap}
+.pnote{font-size:15px;margin:2px 0 0}
+.pnote b{color:var(--red2)}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--sub);margin-top:4px}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.empty{color:var(--sub);font-size:14px}
+.why li{font-size:14px;margin:3px 0}
+.res{display:none}.res.on{display:block}
+.res h2{font-size:24px;margin:4px 0 6px}
+.lvl{display:flex;gap:6px;margin:8px 0 12px}
+.lvl button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;font-size:14px}
+.lvl button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+textarea{width:100%;min-height:130px;font:16px/1.6 "Noto Sans JP",sans-serif;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px;resize:vertical}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.btn{min-height:44px;border-radius:12px;padding:0 18px;border:0;background:var(--red);color:#fff;font-weight:700}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink);font-weight:500}
+.share{border-radius:22px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.share .hd{background:var(--red);color:#fff;padding:16px 18px}
+.share .hd h3{font-size:21px;margin-top:2px}
+.share .bd{padding:16px 18px}
+.share .bd p{margin:0 0 8px}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.mini div{background:var(--soft);border-radius:14px;padding:8px;text-align:center;font-size:12.5px;line-height:1.35}
+.mini svg{width:70%;height:64px;display:block;margin:0 auto 4px}
+.mini.hide div{filter:blur(6px)}
+.note{font-size:13px;color:var(--sub);margin-top:8px}
+.setup{display:none}.setup.on{display:block}
+.setup label{display:block;font-size:14px;color:var(--sub);margin:12px 0 4px}
+.setup input{width:100%;font-size:16px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card)}
+.opts button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.why-b{position:absolute;top:22px;left:14px;max-width:78%;background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 12px;font-size:13.5px;font-weight:700;line-height:1.35}
+.why-b.fit{background:var(--red);color:#fff}
+.why-b.new{background:var(--gold);color:#3a2700}
+.why-b small{display:block;font-weight:400;font-size:12px;opacity:.9}
+.cpbox{background:var(--soft);border-radius:22px;padding:22px 18px;min-height:300px}
+.cpbox h3{font-size:24px;margin-bottom:8px}
+.hit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.hit div{background:var(--soft);border-radius:14px;padding:10px 12px}
+.hit b{font:700 24px "Zen Maru Gothic",sans-serif;display:block}
+.hit small{color:var(--sub);font-size:13px}
+.lead{margin:0 0 12px;color:var(--sub);font-size:15px}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.pk{display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;background:var(--soft);border-radius:14px;padding:8px}
+.pa{flex:none;width:56px;height:56px;border-radius:10px;display:grid;place-items:center}
+.pa svg{width:52px;height:52px}
+.pt2{display:grid;font-size:13px;line-height:1.35}.pt2 small{color:var(--sub)}.pt2 em{font-style:normal;font-weight:700}
+.steps{margin:0 0 8px;padding-left:20px}
+body.shared .side{display:none}
+.off{display:none!important}
+
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+<svg class="rib" viewBox="0 0 260 200" aria-hidden="true"><rect x="110" y="-20" width="34" height="240" fill="#ffc93c"/><rect x="-20" y="80" width="300" height="34" fill="#ffc93c"/><path d="M127 97c-40-50-90-40-70-5s50 10 70 5z" fill="#ffd968"/><path d="M127 97c40-50 90-40 70-5s-50 10-70 5z" fill="#f5b81f"/><circle cx="127" cy="97" r="13" fill="#e9a90e"/></svg>
+<h1>ギフトスワイプ</h1>
+<p>実在のギフト候補を4段階で振り分けるだけで、好みのタイプがまとまり、相手にさりげなく伝えられます。</p>
+</header>
+
+<main class="wrap">
+<section class="app" aria-label="スワイプ画面">
+  <div class="setup" id="setup">
+    <h2 style="font-size:22px">誰の好み？</h2>
+    <label for="nm">表示する名前</label>
+    <input id="nm" value="" placeholder="例: みわこ" maxlength="16">
+    <label>いつのプレゼント？</label>
+    <div class="opts" id="occ"></div>
+    <label>対象</label>
+    <div class="opts" id="gen"></div>
+    <label>予算の目安</label>
+    <div class="opts" id="bud"></div>
+    <p class="note" id="poolN"></p>
+    <div class="acts" style="margin-top:18px"><button class="btn" id="go">スワイプを始める</button></div>
+  </div>
+
+  <div id="play">
+    <div class="bar"><span class="who"><b id="whoN"></b>さんの <span id="whoO">クリスマス</span> ギフト</span><button class="link" id="edit">設定を変える</button></div>
+    <div class="prog"><span><i id="pg"></i></span><b id="pgN"></b></div>
+    <div class="deck" id="deck"></div>
+    <div class="cpbox off" id="cp"></div>
+    <div class="ctl" id="ctl">
+      <button class="b-undo" id="undo" aria-label="ひとつ戻す">戻す</button>
+      <button class="b-no" data-v="no">なし<small>左</small></button>
+      <button class="b-mid" data-v="mid">普通<small>下</small></button>
+      <button class="b-yes" data-v="yes">あり<small>右</small></button>
+      <button class="b-love" data-v="love">最高<small>上</small></button>
+    </div>
+    <p class="hint">画像の左右をタップで写真を切り替え、「詳しく」で長い説明が見られます。はじめの12枚の後は、好みに合わせて候補を足していきます。</p>
+  </div>
+
+  <div class="res" id="res"></div>
+
+  <div class="detail" id="detail" role="dialog" aria-labelledby="dT"></div>
+
+  <div class="toast" id="toast"><span id="toastT">なしにしました</span><button id="toastB">理由を書く</button></div>
+
+  <div class="sheet" id="sheet" role="dialog" aria-labelledby="shT">
+    <h3 id="shT"></h3>
+    <p id="shP"></p>
+    <div class="chips" id="shC"></div>
+    <form class="free" id="shF"><input id="shI" maxlength="40" placeholder="自由に書く（例: 甘いものは控えてる）" aria-label="理由を自由に書く"><button>送る</button></form>
+    <p class="note">書いた理由は、次から選択肢にも出ます。</p>
+  </div>
+</section>
+
+<aside class="side">
+  <h2>いまの傾向</h2>
+  <p>スワイプするたびに更新されます。この内容が、最後に共有する画面になります。</p>
+  <div id="trend"></div>
+  <p class="note">価格は2026年12月14日に各公式ページ（ジョンストンズは正規取扱店）で確認した税込価格です（サントリーの2品は税別価格から計算、エレコムはメーカー標準価格）。画像は写真の代わりのイラストです。</p>
+</aside>
+</main>
+
+<script>
+{
+const CATS=["コスメ・香り","バス・リラックス","インテリア・雑貨","キッチン・食器","食べ物・飲み物","お酒","ファッション・小物","花・グリーン","体験","本・文具","ガジェット","ホビー・スポーツ"];
+const TASTE={
+ "癒し":{w:"ほっとできるもの",a:"癒し"},
+ "華やか":{w:"気分が上がる見た目のもの",a:"華やか"},
+ "実用":{w:"毎日使えるもの",a:"実用"},
+ "シンプル":{w:"シンプルで長く使えるもの",a:"シンプル"},
+ "ごほうび":{w:"自分では買わない少しいいもの",a:"ごほうび"},
+ "遊び心":{w:"ちょっと遊びのあるもの",a:"遊び心"},
+ "ナチュラル":{w:"素材や香りがやさしいもの",a:"ナチュラル"},
+ "かわいい":{w:"見た目がかわいいもの",a:"かわいい"}};
+const ITEMS=[
+{n:"シア ハンドクリーム 30mL",b:"ロクシタン",p:1870,c:"コスメ・香り",t:["実用","ナチュラル"],k:"tube",col:"#e9e1d2",ac:"#8fa3b5",sz:"30mL",s:"定番のシアバター配合ハンドクリーム",l:"シアバターを配合した、ロクシタンを代表するハンドクリームのミニサイズ。さらっとなじむのに保湿感がしっかり残るタイプ。ちょっとしたお礼や、手荒れしやすい人へのプチギフトに向きます。",u:"https://jp.loccitane.com/items/01MA030K26.html"},
+{n:"アンドラム アロマティック ハンドバーム 75mL",b:"イソップ",p:4290,c:"コスメ・香り",t:["シンプル","ごほうび"],k:"tube",col:"#a8916e",ac:"#2b2b2b",sz:"75mL",s:"柑橘とハーブが香るハンドバーム",l:"旧名レスレクションとして知られる定番のハンドバーム。マンダリンやローズマリー、シダーウッドの香りで、べたつかずしっとり仕上がります。アルミチューブ入りで、香りにこだわる大人への贈り物に。",u:"https://www.aesop.co.jp/hand-body/hand-washes-balms/andrum-aromatique-hand-balm/BM06.html"},
+{n:"ハンド クリーム トリオ",b:"ジョー マローン ロンドン",p:14850,c:"コスメ・香り",t:["華やか","ごほうび"],k:"trio",col:"#f3efe7",ac:"#1a1a1a",sz:"30mL×3（ポーチ付き）",s:"人気3香のハンドクリームセット",l:"イングリッシュ ペアー＆フリージア、ブラックベリー＆ベイ、ウッド セージ＆シー ソルトの3種を30mLずつ詰めたセット。持ち歩きやすいサイズで、ポーチ付き。香りを選びきれない相手にも贈りやすいです。",u:"https://www.jomalone.jp/product/26322/108528/gift-sets/hand-cream-trio"},
+{n:"クラシックキャンドル ベ 190g",b:"ディプティック",p:11000,c:"インテリア・雑貨",t:["ごほうび","癒し"],k:"candle",col:"#2b1a22",ac:"#f2ede4",sz:"190g（燃焼 約60時間）",s:"カシスとバラが香る定番キャンドル",l:"ディプティックで最も知られる香りのひとつ。みずみずしいカシスの葉にバラが重なる、フルーティでややグリーンな香りです。インテリアにこだわる人や、おうち時間を楽しむ人に。",u:"https://jp.diptyqueparis.com/en-jp/products/classic-candle-baies-berries-b2"},
+{n:"Bathtablet Collection",b:"BARTH",p:3278,c:"バス・リラックス",t:["癒し","実用"],k:"tablet",col:"#1f3a5f",ac:"#ffffff",sz:"3種×各9錠（各3回分）",s:"3種の重炭酸入浴剤ギフト",l:"中性重炭酸入浴剤に、ラベンダー精油入りのRELAX、美容成分入りのBEAUTYを3回分ずつ詰め合わせたセット。その日の気分で使い分けられます。疲れがたまっている人や、お風呂好きな人に。",u:"https://barth.jp/shop/products/2003024A3530"},
+{n:"ボディスクラブ パチュリ・ラベンダー・バニラ 600g",b:"サボン",p:6600,c:"バス・リラックス",t:["癒し","華やか"],k:"jar",col:"#6b4f7a",ac:"#e8dcc8",sz:"600g",s:"死海の塩を使った人気スクラブ",l:"死海の塩とオイルを合わせた、ソルト・イン・オイルタイプのボディスクラブ。古い角質を落としつつ、洗い流した後もしっとり感が残ります。甘くオリエンタルな定番の香りで、自分を大事にしたい人に。",u:"https://sabon.co.jp/products/10202721"},
+{n:"オーガニック960 フェイスタオルギフトセット",b:"IKEUCHI ORGANIC",p:9185,c:"バス・リラックス",t:["ナチュラル","実用"],k:"towel",col:"#e5dccb",ac:"#4a4a4a",sz:"フェイスタオル2枚（35×80cm）",s:"今治発のやわらかなオーガニックタオル",l:"今治のタオルメーカーによるフェイスタオル2枚セット。オーガニックコットン100%で、細い糸を束ねて織ったしなやかな肌触りが特徴です。改まった贈り物にも合います。",u:"https://www.ikeuchi.org/c/gift_cate/gift_5000/960ftset"},
+{n:"ネオ・マグ フリント",b:"ル・クルーゼ",p:4400,c:"キッチン・食器",t:["実用","シンプル"],k:"mug",col:"#8e9093",ac:"#e6e6e6",sz:"330mL",s:"すっきりしたフォルムのマグ",l:"ストーンウェア製で、直線的でモダンな形のネオ・シリーズ。フリントは落ち着いたグレー系の色です。毎日コーヒーやお茶を飲む人への実用的な贈り物に。",u:"https://www.lecreuset.co.jp/pdp/v-mug/SW0318b.html"},
+{n:"ハート オブ ゴールド コレクション 6粒入",b:"ゴディバ",p:2160,c:"食べ物・飲み物",t:["華やか","かわいい"],k:"box",col:"#c9a24a",ac:"#3b2418",sz:"6粒",s:"金の箱に入った定番アソート",l:"プラリネやガナッシュ入りの4種に、ミルクとダークの板チョコ2枚を合わせたアソート。光沢のあるゴールドの箱入りです。気軽なお礼に使いやすい価格帯。",u:"https://www.godiva.co.jp/shop/g/g208910/"},
+{n:"人気8種 クラフトビール飲み比べセット 12本",b:"ヤッホーブルーイング",p:4675,c:"お酒",t:["遊び心"],k:"can",col:"#e8b634",ac:"#1e2f5a",sz:"8種12本（送料込み）",s:"人気クラフトビール8種の飲み比べ",l:"よなよなエールやインドの青鬼、水曜日のネコなど8銘柄を飲み比べできるセット。料理との合わせ方を紹介した冊子付き。ビール好きへのカジュアルな贈り物に（公式ではギフト包装なし）。",u:"https://yonasato.com/ec/set/8-types-set/"},
+{n:"カシミヤ タータンチェック マフラー",b:"ジョンストンズ オブ エルガン",p:58300,c:"ファッション・小物",t:["ごほうび","実用"],k:"scarf",col:"#2f4a3a",ac:"#b22234",sz:"幅37.5×全長206cm",s:"スコットランド製のカシミヤマフラー",l:"老舗ジョンストンズのカシミヤ100%のタータンチェック。軽くて暖かく、長く使える定番品です。上質な冬小物を贈りたいときの本命候補（確認時は在庫なし）。",u:"https://www.beams.co.jp/item/beamsf/fashiongoods/21450015114/"},
+{n:"K10 ダイヤモンドピアス 0.02ct",b:"アガット",p:30800,c:"ファッション・小物",t:["華やか","シンプル"],k:"ear",col:"#e6c78a",ac:"#f8f8ff",sz:"K10・ダイヤモンド0.02ct",s:"小粒ダイヤの華奢なピアス",l:"10金に小さなダイヤモンドをあしらったピアス。主張しすぎないサイズで、普段使いしやすいです。初めてのジュエリーギフトや記念日に。",u:"https://agete.com/item/tag?tags=K10%2C%E3%83%94%E3%82%A2%E3%82%B9"},
+{n:"体験ギフト 総合カタログ Fun",b:"アソビュー！ギフト",p:3300,c:"体験",t:["遊び心"],k:"ticket",col:"#f39800",ac:"#ffffff",sz:"デジタルギフト（有効期限180日）",s:"気軽に選べる体験カタログ",l:"日帰り温泉、水族館、果物狩り、陶芸などから選べるデジタル形式の体験ギフト。2人で楽しめるプランも多いです。モノより思い出を贈りたいときの手頃な選択肢。",u:"https://store.asoview.com/products/a2000322"},
+{n:"Relax Gift GREEN",b:"ソウ・エクスペリエンス",p:11880,c:"体験",t:["癒し","ごほうび"],k:"ticket",col:"#9bb59a",ac:"#c8a96a",sz:"ボックス版・有効期間6か月（送料別）",s:"癒し系の体験を選べるカタログ",l:"ボディケア、ヘッドスパ、岩盤浴、ネイル、ヨガなど、リラックスや美容系の体験を中心に選べるカタログギフト。室内の体験が多く、天候に左右されにくいです。忙しい人へのごほうびに。",u:"https://www.sowxp.co.jp/catalogs/694"},
+{n:"ほぼ日手帳 2027 カバー Single Color / lago",b:"ほぼ日",p:4290,c:"本・文具",t:["実用","シンプル"],k:"book",col:"#1f3b66",ac:"#6e8fb8",sz:"オリジナル（A6）用",s:"深い青のジッパー付き手帳カバー",l:"湖面をイメージした深い青色の、エンボス加工の手帳カバー。ジッパーで閉じられ、内側にペンホルダーが付きます。手帳を毎年使う人への、新年の贈り物に。",u:"https://www.1101.com/store/techo/ja/2027/pc/detail_cover/oc25_sclago/"},
+{n:"写真集『東京』",b:"本城直季（リトルモア）",p:2750,c:"本・文具",t:["遊び心","シンプル"],k:"book",col:"#a7b6c2",ac:"#3d4b57",sz:"272×257mm・64ページ",s:"ミニチュアのように撮った東京",l:"東京の街を上空から撮影した写真集で、ジオラマのように見える独特の作風が特徴です。大判で、眺めるだけで楽しめます。東京好きや写真好きへの贈り物に。",u:"https://littlemore.co.jp/isbn9784898154489"},
+{n:"AirPods 5",b:"Apple",p:23800,c:"ガジェット",t:["実用","シンプル"],k:"buds",col:"#f5f5f7",ac:"#1d1d1f",sz:"ワイヤレス充電ケース付きは27,800円",s:"ノイズキャンセリング付きのAirPods",l:"オープンイヤー型ながらアクティブノイズキャンセリングを備えた現行モデル。空間オーディオにも対応します。iPhoneを使っている人への定番ギフト。",u:"https://www.apple.com/jp/shop/buy-airpods/airpods-5"},
+{n:"チェキ instax mini 12 くまモン",b:"富士フイルム",p:14800,c:"ガジェット",t:["かわいい","遊び心"],k:"cam",col:"#f39a2e",ac:"#2b2b2b",sz:"本体とケースなど（フィルム別売）",s:"くまモン仕様の限定チェキ",l:"露出が自動で決まり、レンズを回すだけで接写や自撮りができるチェキの限定セット。くまモンのシリコンケースなどが付きます。撮った写真をすぐ形に残したい人に。",u:"https://mall-jp.fujifilm.com/shop/g/g202658467/"},
+{n:"Kobo Clara BW",b:"楽天Kobo",p:25800,c:"ガジェット",t:["実用","癒し"],k:"reader",col:"#1c1c1c",ac:"#d9d9d9",sz:"6インチ・16GB・防水",s:"お風呂でも読める電子書籍リーダー",l:"6インチの画面に、色味を変えられるライトを備えた電子書籍リーダー。防水なのでお風呂でも読めます。読書好きや、通勤中によく読む人に。",u:"https://books.rakuten.co.jp/event/e-book/ereaders/koboclarabw/"},
+{n:"ドリップバッグ3種アソートギフト",b:"丸山珈琲",p:3375,c:"食べ物・飲み物",t:["癒し","ナチュラル"],k:"coffee",col:"#5a3a22",ac:"#e9dcc9",sz:"15袋（3種×5袋）",s:"深煎り3種のドリップバッグ",l:"定番ブレンド2種と、季節で変わるシングルオリジンの深煎りを詰めたドリップバッグ。お湯を注ぐだけで本格的な味が楽しめます。コーヒー好きへの手頃なお礼に。",u:"https://shop.maruyamacoffee.com/products/drb-assort-gift-3"},
+{n:"バースデーカラードブーケ（ピンク）",b:"青山フラワーマーケット",p:3300,c:"花・グリーン",t:["華やか","かわいい"],k:"bouquet",col:"#f4b6c2",ac:"#6e9e5b",sz:"ブーケ1束・カード付き",s:"包みの色を選べる誕生日の花束",l:"包み紙の色を7色から選べる、誕生日用の小ぶりな花束です。メッセージカードが付くので、届いたらそのまま飾れます。友人や家族へ気軽に贈りたいときに。",u:"https://www.aoyamaflowermarket.com/category/USE_CELEB_BIRTH_COL/"},
+{n:"ガジュマル Table-S",b:"AND PLANTS",p:2980,c:"花・グリーン",t:["ナチュラル","癒し"],k:"plant",col:"#6b8e4e",ac:"#e8e2d6",sz:"高さ約20cm・プランター付き",s:"机に置ける縁起の木",l:"ぷっくりした幹と丸い葉が特徴のガジュマルを、プランター付きで届けます。丈夫で育てやすい卓上サイズ。新生活や昇進のお祝いに向いています。",u:"https://andplants.jp/products/chinesebanyan-tableplants-s"},
+{n:"ティーバッグセット 30個（10種×3個）",b:"ルピシア",p:3600,c:"食べ物・飲み物",t:["癒し","遊び心"],k:"teabox",col:"#1f4d3a",ac:"#c9a96e",sz:"10種×3個・個包装",s:"10種のお茶を飲み比べ",l:"人気のお茶10種を3個ずつ詰めた、個包装ティーバッグのセットです。紅茶やフレーバーティーなどをいろいろ試せます。好みがわからない相手にも贈りやすいです。",u:"https://www.lupicia.com/shop/c/c20/"},
+{n:"純米大吟醸45 720ml",b:"獺祭",p:2475,c:"お酒",t:["華やか","シンプル"],k:"sake",col:"#f3f1ea",ac:"#1c1c1c",sz:"720ml（希望小売価格）",s:"華やかな香りの定番獺祭",l:"山田錦を45%まで磨いて造る、定番の純米大吟醸です。お米のやさしい甘みと華やかな香りが特徴。日本酒好きにも、飲み慣れていない人にも合います。",u:"https://dassai.com/product/main/45.html"},
+{n:"日本のスパークリングワインセット",b:"シャトー・メルシャン",p:5500,c:"お酒",t:["華やか","ごほうび"],k:"wine",col:"#f2e6c9",ac:"#e8a9a0",sz:"白・ロゼ 各720ml（贈答箱入り）",s:"国産の泡、白とロゼの2本",l:"国産スパークリング「日本のあわ」の白とロゼを贈答箱に詰めたセットです。白は甲州のきりっとした辛口、ロゼはやわらかな果実味。乾杯やお祝いに。",u:"https://chateaumercian.jp/view/item/000000000292"},
+{n:"花椿ビスケット 24枚入",b:"資生堂パーラー",p:2700,c:"食べ物・飲み物",t:["かわいい","シンプル"],k:"tin",col:"#f5efe4",ac:"#c8102e",sz:"24枚入",s:"銀座の老舗の椿ビスケット",l:"花椿マークをかたどった定番ビスケット。素朴でさくっとした食感で、上品な箱も喜ばれます。目上の人へのお礼や手土産に。",u:"https://parlour.shiseido.co.jp/food_products/onlineshop/category.html?cat_id=005"},
+{n:"サンタル 33 オード パルファム 15ml",b:"ル ラボ",p:14300,c:"コスメ・香り",t:["ごほうび","シンプル"],k:"perfume",col:"#e9e4da",ac:"#2b2b2b",sz:"15ml",s:"スモーキーな人気のウッディ香",l:"サンダルウッドにカルダモンやアイリスを重ねた代表的な香水。スモーキーで温かみがあり、性別を問わず使えます。15mlは初めての一本に贈りやすいサイズ（確認時、在庫ははっきりせず）。",u:"https://www.lelabofragrances.jp/collections/santal33"},
+{n:"ウルバーノ ベルトカードケース",b:"土屋鞄製造所",p:23100,c:"ファッション・小物",t:["実用","ごほうび"],k:"card",col:"#6b3f24",ac:"#c9a27a",sz:"7.5×11.2×1.7cm・名刺最大50枚",s:"使うほど色が深まる名刺入れ",l:"イタリアの製法で鞣した牛革の箱型カードケース。名刺を最大50枚入れられ、もらった名刺を分けるポケットもあります。社会人になる人や、名刺をよく使う人に。",u:"https://tsuchiya-kaban.jp/products/ub-002-belt-card-case"},
+{n:"キャットホイップリーパジャマ",b:"ピーチ・ジョン",p:8980,c:"ファッション・小物",t:["かわいい","癒し"],k:"pj",col:"#b9b9be",ac:"#f6c6d0",sz:"上下セット・ワンサイズ",s:"子猫柄のもこもこ上下",l:"厚手のふわふわしたニットで作った上下セットのルームウェア。子猫やハートの編み柄とピンクのラインが入っています。冬の部屋着にぴったりです。",u:"https://www.peachjohn.co.jp/shop/g/g10321210425/"},
+{n:"ビューテック ドライヤースマート",b:"リファ",p:38000,c:"ガジェット",t:["ごほうび","実用"],k:"dryer",col:"#f7f7f5",ac:"#c9b8a8",sz:"本体約330g",s:"軽くて速く乾く美容ドライヤー",l:"強い風を素早く送る軽量ドライヤー。室温に合わせて温風と冷風を自動で切り替え、頭皮用と毛先用のモードもあります。毎日のドライ時間を短くしたい人に。",u:"https://mtgec.jp/shop/pages/refa_dryer_smart.aspx?argument=0DHWso4A&dmai="},
+{n:"ネイルオイル 13:00 5mL",b:"uka",p:3630,c:"コスメ・香り",t:["ナチュラル","実用"],k:"roller",col:"#f6f1de",ac:"#e8c547",sz:"5mL",s:"レモンが香るロールオンオイル",l:"爪の根元にころころ塗るだけで保湿できるロールオンタイプ。レモンとミントの爽やかな香りで、午後の気分転換にも。デスクワークの多い人への小さなギフトに。",u:"https://uka.co.jp/ukakau/4582328100021/"},
+{n:"safari 万年筆 ブラック",b:"ラミー",p:5940,c:"本・文具",t:["実用","シンプル"],k:"pen",col:"#1a1a1a",ac:"#c0c0c0",sz:"長さ144mm・16g",s:"定番デザインの入門万年筆",l:"持ちやすい三角形のグリップと大きなクリップが目印の定番万年筆。インク残量が見える窓があり、ペン先の太さを選べます。初めての万年筆として、手書きが好きな人に。",u:"https://www.lamy.com/ja-jp/p/lamy-safari-4"},
+{n:"ito レインボー",b:"アークライト",p:2200,c:"ホビー・スポーツ",t:["遊び心"],k:"cards",col:"#f2c14e",ac:"#4a90d9",sz:"2〜14人・5〜15分",s:"数字をたとえて並べる会話ゲーム",l:"手札の数字をお題に沿った言葉でたとえ、小さい順に並べる会話型のカードゲーム。協力モードとチーム対戦があります。家族や友人の集まり用に。",u:"https://arclightgames.jp/product/705rainbow/"},
+{n:"ファンディフューザー コウ ホワイト",b:"アットアロマ",p:4400,c:"インテリア・雑貨",t:["癒し","シンプル"],k:"diffuser",col:"#f5f5f2",ac:"#9bb7a4",sz:"直径約6.5cm・約5畳（精油は別売）",s:"手のひらサイズの香りの送風",l:"オイルパッドに精油を数滴たらし、小さなファンで香りを広げるディフューザー。USBでも電池でも動き、音が静かです。水を使わないので手入れが簡単。アロマを試してみたい人に。",u:"https://store.at-aroma.com/category/CAT_DIF_FAN/DIF_FAN_KO_WH.html"},
+{n:"Mini Unikko がま口ポーチ",b:"マリメッコ",p:5940,c:"ファッション・小物",t:["かわいい","華やか"],k:"pouch",col:"#fafafa",ac:"#d7282f",sz:"14×20cm・コットン",s:"ウニッコ柄の定番がま口",l:"代表柄のウニッコを小さく配した、コットンのがま口ポーチ。化粧品や小物をまとめるのにちょうどいい大きさです。北欧デザインが好きな人に。",u:"https://www.marimekko.jp/shop/marimekko/item/view/shop_product_id/31/color_id/23"},
+{n:"PRO ヨガマット 6mm ブラックマット",b:"マンドゥカ",p:25300,c:"ホビー・スポーツ",t:["実用","ごほうび"],k:"mat",col:"#1b1b1b",ac:"#6e6e6e",sz:"66×180cm・厚さ約6mm",s:"長く使える高耐久ヨガマット",l:"クッション性とグリップ力が高い、6mm厚の代表的なヨガマット。表面が汗を吸いにくく手入れしやすい作りです。本格的にヨガを続けたい人に。",u:"https://shop.manduka.jp/en/products/401105001"},
+{n:"THE FACE WASH",b:"BULK HOMME",p:2420,c:"コスメ・香り",t:["実用","シンプル"],k:"tube",col:"#f2f2f0",ac:"#1a1a1a",sz:"100g",s:"泡立ちのいい定番メンズ洗顔",l:"メンズスキンケアの定番ブランドの洗顔料です。きめ細かい泡でさっぱり洗えます。スキンケアを始めたい人への最初の一本に向いています。",u:"https://bulk.co.jp/shop/products/prod-fw-25rn"},
+{n:"タシット トゥルース オードパルファム 30mL",b:"イソップ",p:16830,c:"コスメ・香り",t:["ナチュラル","ごほうび"],k:"perfume",col:"#6b3e1e",ac:"#1c1c1c",sz:"30mL",s:"ユズとバジルが香る爽やかな香水",l:"ユズ、バジル、ベチバーが重なる、爽やかなシトラスグリーンの香りです。アンバーのボトルは置いておくだけで絵になります。香水を初めて使う人にも合わせやすい香りです。",u:"https://www.aesop.co.jp/fragrance/fresh/tacit-truths-eau-de-parfum/FR41.html"},
+{n:"ヌメ キーケース",b:"土屋鞄製造所",p:22000,c:"ファッション・小物",t:["シンプル","実用"],k:"wallet",col:"#1f2a44",ac:"#c9a27a",sz:"11.5×7.3×2.1cm・牛革",s:"スマートキーも入る本革ケース",l:"ヌメ革の質感が楽しめる上品なキーケースです。車のスマートキーが入る大きさで、カードを入れるポケットもあります。使うほどにつやが出てきます（確認時は残りわずか）。",u:"https://tsuchiya-kaban.jp/collections/for-him/products/me-key-case"},
+{n:"ツボ押し五本指ショートソックスセット（ギフトBOX付）",b:"Tabio",p:2530,c:"ファッション・小物",t:["遊び心","癒し"],k:"socks",col:"#ede8de",ac:"#2b3a55",sz:"25〜27cm・ツボ押し棒付き",s:"ツボ柄の五本指ソックスBOX",l:"足裏にツボの位置がプリントされた五本指ソックスと、ツボ押し棒のセットです。ちょっとしたお礼にちょうどいい価格です。12月25日までの期間限定の商品です。",u:"https://tabio.com/jp/detail/062002020"},
+{n:"MagGo Wireless Charging Station（Foldable 3-in-1）",b:"Anker",p:14990,c:"ガジェット",t:["実用","シンプル"],k:"charger",col:"#222326",ac:"#5a5d63",sz:"本体・充電器・USB-Cケーブル",s:"3台同時に充電できる折りたたみ式",l:"スマホ、腕時計、イヤホンをまとめて充電できる折りたたみ式の充電スタンドです。充電器とケーブルが付くので、届いてすぐ使えます。出張や旅行にも持ち出せます（確認時は在庫わずか）。",u:"https://www.ankerjapan.com/products/b2557"},
+{n:"Forerunner 70",b:"Garmin",p:39800,c:"ホビー・スポーツ",t:["実用","ごほうび"],k:"watch",col:"#1b1b1b",ac:"#4fc3f7",sz:"1.2インチ有機EL・ブラック",s:"はじめてのランニング用GPSウォッチ",l:"ランニングを始めたい人向けのGPSウォッチです。見やすい画面で、ペースや心拍を手元で確認できます。2026年に出た新しいモデルです。",u:"https://www.garmin.co.jp/products/wearables/forerunner-70-black/"},
+{n:"チタンシングルマグ 450",b:"スノーピーク",p:3520,c:"ホビー・スポーツ",t:["ナチュラル","実用"],k:"mug",col:"#a8a9ad",ac:"#5c5c5c",sz:"450ml・70g",s:"軽くて丈夫なチタンのマグ",l:"キャンプの定番、チタン製のマグです。70gと軽く、直火にもかけられます。アウトドア好きにも、家で使う人にも喜ばれます。",u:"https://ec.snowpeak.co.jp/item/SNP0117A0185"},
+{n:"シングルモルトウイスキー 山崎 700ml",b:"サントリー",p:8250,c:"お酒",t:["ごほうび","華やか"],k:"bottle",col:"#b5651d",ac:"#f4efe6",sz:"700ml（税別7,500円から計算）",s:"日本を代表するシングルモルト",l:"華やかな香りとやわらかな甘さの、日本のシングルモルトの代表格です。特別な日の一本として贈ると喜ばれます。ラベルにも高級感があります。",u:"https://www.suntory.co.jp/whisky/products/0000000038/0000000099.html"},
+{n:"コーヒービーンズギフトボックス Basic（2個入り）",b:"ブルーボトルコーヒー",p:4620,c:"食べ物・飲み物",t:["癒し","ナチュラル"],k:"coffee",col:"#f5f5f2",ac:"#2f7dc1",sz:"豆200g×2袋",s:"人気ブレンド豆2種のギフト",l:"定番ブレンドに好みの1種を組み合わせた、コーヒー豆2袋のギフトです。家でハンドドリップを楽しむ人にぴったりです。シンプルな箱で、誰にでも渡しやすいです。",u:"https://store.bluebottlecoffee.jp/products/s289"},
+{n:"ジェットストリーム プライム 多機能ペン 3＆1",b:"三菱鉛筆",p:5500,c:"本・文具",t:["実用","シンプル"],k:"pen",col:"#1e2638",ac:"#b8bcc4",sz:"黒赤青＋シャープ0.5mm",s:"高級感のある多機能ペン",l:"なめらかに書けるボールペン3色とシャープペンが一本になっています。重みのある金属軸で、仕事の場でも見栄えがします。毎日使う道具として長く使ってもらえます。",u:"https://www.mpuni.co.jp/products/ballpoint_pens/jetstream/jetstream_prime/prime_3_1/msxe4_5000.html"},
+{n:"ヴィノム シングル・モルト・ウイスキー（2個入）",b:"リーデル",p:13200,c:"キッチン・食器",t:["ごほうび","シンプル"],k:"glass",col:"#e8eef2",ac:"#c98a3d",sz:"グラス2個",s:"香りが立つウイスキー専用グラス",l:"反り返った飲み口がアルコールの刺激をやわらげ、香りを引き立てるグラスです。2個入りなので、一緒に晩酌を楽しめます。ウイスキー好きへの定番の贈り物です。",u:"https://shop.riedel.co.jp/products/detail.php?product_id=10131"},
+{n:"Relax Gift for MEN",b:"ソウ・エクスペリエンス",p:11880,c:"体験",t:["癒し","ごほうび"],k:"ticket",col:"#2e3b4e",ac:"#c8b68e",sz:"22体験から選べる・有効期限6か月",s:"男性向けリラックス体験ギフト",l:"ヘッドスパ、ボディケア、サウナなどから好きな体験を選べるカタログギフトです。物より休む時間を贈りたいときに向いています。有効期限は発送から6か月です。",u:"https://www.sowxp.co.jp/catalogs/959"},
+{n:"ネクタイ ボタニカル染め（ブドウ）",b:"メーカーズシャツ鎌倉",p:7590,c:"ファッション・小物",t:["遊び心","華やか"],k:"tie",col:"#4a2c22",ac:"#d98a94",sz:"シルク100%・剣先幅8cm",s:"ワインのブドウで染めたネクタイ",l:"鎌倉産ワインのブドウの残りで一部を染めた、日本製シルクのストライプタイです。仕事用の一本に、ちょっとしたストーリーが添えられます。茶色の地にピンクのストライプが映えます。",u:"https://shop.shirt.co.jp/shop/g/gSKOS014AAR/"},
+{n:"ジャパニーズクラフトジン ROKU〈六〉YUZU YUKIMI EDITION",b:"サントリー",p:5940,c:"お酒",t:["華やか","遊び心"],k:"bottle",col:"#e9e4d8",ac:"#e3b23c",sz:"700ml（税別5,400円から計算・数量限定）",s:"柚子が香る冬限定のクラフトジン",l:"日本の素材で造るクラフトジンROKUの、冬の数量限定版です。柚子の香りが立ち、ソーダ割りにも向いています。季節を感じる一本として贈れます（在庫は未確認）。",u:"https://www.suntory.co.jp/news/article/2026/15090.html"},
+{"b": "とらや", "n": "小形羊羹 5本入", "p": 1782, "g": "u", "c": "食べ物・飲み物", "t": ["ごほうび", "シンプル"], "sz": "小形羊羹5本（夜の梅・おもかげ・新緑・はちみつ・和紅茶）", "s": "老舗の羊羹を少しずつ食べ比べ", "l": "とらやの小形羊羹が5種類、1本ずつ入った詰合せです。定番の夜の梅から和紅茶まで食べ比べられます。日持ちするので、気軽な手土産にも向いています。", "u": "https://www.toraya-group.co.jp/onlineshop/box-yokan-petite_boxof5", "col": "#3b1e1a", "ac": "#c9a45c", "k": "yokan"},
+{"b": "叶 匠壽庵", "n": "匠壽庵大石最中 6個入", "p": 1425, "g": "u", "c": "食べ物・飲み物", "t": ["ナチュラル", "シンプル"], "sz": "最中6個（つぶ餡）", "s": "香ばしい皮とつぶ餡の最中", "l": "近江の糯米でつくった香ばしい皮に、つぶ餡をはさんだ最中です。6個入りの小さめの箱なので、ちょっとしたお礼に渡しやすいです。", "u": "https://onlineshop.kanou.com/c/all-year/dorayaki-monaka/detail-1310174", "col": "#c8a06a", "ac": "#5a2e2a", "k": "box"},
+{"b": "伊藤久右衛門", "n": "宇治抹茶の和菓子 詰め合わせ 宇治彩菓 錦", "p": 5700, "g": "u", "c": "食べ物・飲み物", "t": ["華やか", "ごほうび"], "sz": "抹茶菓子5種（ぷりん・わらび餅・もなか等）", "s": "宇治抹茶のお菓子5種の詰合せ", "l": "抹茶ぷりん、抹茶わらび餅、抹茶もなか、せんべい、あめが入った宇治抹茶の詰合せです。食感の違う抹茶菓子を一度に楽しめます。抹茶好きへの贈り物にぴったりです。", "u": "https://www.itohkyuemon.co.jp/c/69/69_11/090892", "col": "#5e7d3a", "ac": "#e8dcc0", "k": "box"},
+{"b": "DNS", "n": "プロズシェイカーⅢ（レッド）800ml", "p": 1690, "g": "m", "c": "ホビー・スポーツ", "t": ["実用", "シンプル"], "sz": "800ml", "s": "筋トレ後のプロテインに", "l": "スポーツ栄養ブランドDNSのプロテインシェイカーです。800mlの大容量で、トレーニング後にすぐ作って飲めます。毎日使う道具なので、ジムに通う人に喜ばれやすいです。", "u": "https://shop.dnszone.jp/shop/g/gD20000220201/", "col": "#c8102e", "ac": "#1a1a1a", "k": "bottle"},
+{"b": "ALINCO", "n": "MIVIOS ハンドルチューブ MVS302", "p": 2480, "g": "u", "c": "ホビー・スポーツ", "t": ["実用", "かわいい"], "sz": "負荷9/12/15kgから1本", "s": "家で手軽にチューブ筋トレ", "l": "持ち手のついたシリコーン製のトレーニングチューブです。強さは3種類から選べて、色もパステル調です。家で少しずつ体を鍛えたい人に向いています。", "u": "https://www.alinco-ya.com/SHOP/MVS302.html", "col": "#e8b9c0", "ac": "#9cc5b4", "k": "band"},
+{"b": "MYTREX", "n": "REBIVE MINI XS2", "p": 14960, "g": "u", "c": "ガジェット", "t": ["実用", "ごほうび"], "sz": "約285g・手のひらサイズ", "s": "軽くて持ち歩けるハンディガン", "l": "押す強さに合わせて動きが変わる、小型のハンディマッサージャーです。約285gと軽いので、バッグに入れて持ち歩けます。肩や脚が疲れやすい人へのごほうびに。", "u": "https://mytrex.jp/rebive-mini-xs2/", "col": "#2b2b2b", "ac": "#b8b8b8", "k": "massager"},
+{"b": "ドクターエア", "n": "3Dネックマッサージャー プレミアム SMART MN-10", "p": 15950, "g": "u", "c": "バス・リラックス", "t": ["癒し", "ごほうび"], "sz": "約1.2kg・首かけ型", "s": "首にかけるだけでほぐれる", "l": "首にかけて使うマッサージャーです。デスクワークで固まりやすい首や肩まわりを、座ったままケアできます。少し贅沢なリラックスグッズを贈りたいときに。", "u": "https://www.dr-air.com/jp/ja/products/3d-neck-massager-premium-smart/", "col": "#6b5b53", "ac": "#e6ded6", "k": "massager"},
+{"b": "gelato pique Sleep", "n": "シルクアイマスク", "p": 5280, "g": "u", "c": "ファッション・小物", "t": ["癒し", "かわいい"], "sz": "シルク100%・9.5×21cm", "s": "肌あたりのやさしいシルク製", "l": "表地がシルク100%のアイマスクで、目元への摩擦が少なく眠れます。ジェラート ピケの快眠ラインなので見た目もおしゃれです。旅行や昼寝用にもぴったりです。", "u": "https://usagi-online.com/brand/gelatopiquesleep/item/PIQ0126F0029", "col": "#2e4a7d", "ac": "#f2ede4", "k": "eyemask"},
+{"b": "ニールズヤード レメディーズ", "n": "グッドナイトピローミストギフト（個装箱入り）", "p": 3960, "g": "u", "c": "バス・リラックス", "t": ["癒し", "ナチュラル"], "sz": "45mL・個装箱入り", "s": "枕にひと吹き、眠りの香り", "l": "寝る前に枕やリネンに吹きかける、精油の香りのピローミストです。最初から箱に入っているので、そのまま贈れます。眠る前の習慣をつくりたい人におすすめです。", "u": "https://www.nealsyard.co.jp/c/gift/Goodnight_Pillow_Mist_Gift", "col": "#1f3a5f", "ac": "#d9c9e3", "k": "bottle"},
+{"b": "エレコム", "n": "ECLEAR コードレスホットアイマスク HCI-H02GY", "p": 8965, "g": "u", "c": "バス・リラックス", "t": ["癒し", "実用"], "sz": "USB充電・コードレス（標準価格）", "s": "くり返し使える温めアイマスク", "l": "充電式でコードがなく、くり返し使えるホットアイマスクです。使い捨てと違って毎晩使えるので、パソコンやスマホで目が疲れやすい人の毎日のケアに向いています。", "u": "https://www.elecom.co.jp/products/HCI-H02GY.html", "col": "#8c8c8c", "ac": "#d6d3ce", "k": "eyemask"},
+{"b": "SALONIA", "n": "スムースシャイン ストレートヘアアイロン", "p": 13200, "g": "w", "c": "ガジェット", "t": ["実用", "華やか"], "sz": "プレート幅24mm", "s": "ツヤのあるストレート髪に", "l": "なめらかなプレートで、ツヤのあるストレートヘアに仕上げるアイロンです。24mm幅なので前髪や毛先も整えやすいです。毎朝のスタイリングを手早く済ませたい人に。", "u": "https://salonia.jp/product/hairpre/hairironpre/prestraight/", "col": "#ede6e1", "ac": "#b89a8c", "k": "iron"},
+{"b": "タングルティーザー", "n": "ザ・オリジナル ノーマル スウィートライラック", "p": 2970, "g": "w", "c": "コスメ・香り", "t": ["かわいい", "実用"], "sz": "約74×115×48mm", "s": "とかすだけで絡まりがほどける", "l": "引っかかりにくい、タングルティーザーの定番ブラシです。手のひらに収まる形と淡いライラック色がかわいく、ポーチに入れて持ち歩けます。", "u": "https://tangleteezer.jp/products/detail/233", "col": "#c8a2c8", "ac": "#f0e6f0", "k": "comb"},
+{"b": "貝印", "n": "メンズアイブローガイド 爽眉", "p": 935, "g": "m", "c": "コスメ・香り", "t": ["実用", "シンプル"], "sz": "眉テンプレート", "s": "眉を自然に整えるガイド", "l": "顔に当てるだけで、整える眉の形の目安がわかる男性向けのテンプレートです。自分の眉を生かして清潔感を出せます。身だしなみを整えたい人への小さなギフトに。", "u": "https://store.kai-group.com/shop/g/g3029/", "col": "#1e1e1e", "ac": "#a0a0a0", "k": "comb"},
+{"b": "ビジュー ソフィア（festaria）", "n": "SV925 サファイアネックレス", "p": 22000, "g": "w", "c": "ファッション・小物", "t": ["華やか", "ごほうび"], "sz": "チェーン約45cm・長さ調節可", "s": "天然石がきらめく一粒ネックレス", "l": "ゴールドコーティングしたシルバーに、天然のサファイアをあしらったネックレスです。チェーンの長さを調節できるので、いつもの服に合わせやすいです（確認時は残りわずか）。", "u": "https://onlineshop.festaria.jp/items/76002-263220000", "col": "#d4af37", "ac": "#1f3a8a", "k": "necklace"},
+{"b": "BEAMS", "n": "ラウンド リング SILVER925", "p": 22000, "g": "m", "c": "ファッション・小物", "t": ["シンプル", "ごほうび"], "sz": "8・10・12・14号", "s": "毎日つけやすい銀のリング", "l": "シルバー925の、丸みのあるシンプルなメンズリングです。主張しすぎないので、普段の服にも合わせやすいです。初めてのシルバーアクセサリーとしても贈りやすいです。", "u": "https://www.beams.co.jp/item/beams/accessory/11420009023/", "col": "#c0c0c0", "ac": "#6e6e6e", "k": "ring"},
+{"b": "Tabio", "n": "五本指ツボ押し犬プリントソックスギフトセット 22-24cm", "p": 2530, "g": "w", "c": "ファッション・小物", "t": ["遊び心", "かわいい"], "sz": "22〜24cm・ギフトBOX付・日本製", "s": "犬柄で楽しい五本指ソックス", "l": "いろいろなポーズの犬の柄に、足ツボの位置が描かれた五本指ソックスです。限定のギフトBOXに入っています。ちょっと笑顔になれるプレゼントです（セール価格）。", "u": "https://tabio.com/products/980000455", "col": "#f3e3c3", "ac": "#7a5236", "k": "socks"}
+/*MORE*/];
+const GW=[5,11,13,20,28,30,34],GM=[36,38,39,47,48];
+ITEMS.forEach((it,i)=>{if(!it.g)it.g=GW.includes(i)?"w":GM.includes(i)?"m":"u";});
+const PREF=[0,4,3,7,8,9,11,12,14,16,20,5,36,40,43,44,45,32,21,22];
+const GEN=["指定なし","レディース","メンズ"];
+const BUD=[{t:"〜3,000円",v:3000},{t:"〜10,000円",v:10000},{t:"〜30,000円",v:30000},{t:"こだわらない",v:Infinity}];
+const STARTN=12;
+const BATCH=8;
+const OCC=["誕生日","クリスマス","記念日","なんでもない日"];
+const NOPE_R=["もう持ってる","デザインが好みじゃない","値段が合わない","今は要らない","香りが苦手そう","量・サイズが合わない","自分で選びたい"];
+const YES_R=["これは例外的に好き","最近気になってる","人からもらうならうれしい","なんとなく"];
+const VAL={no:-1,mid:0,yes:1,love:2};
+const VNAME={no:"なし",mid:"普通",yes:"あり",love:"最高"};
+const CAPS=["商品","贈るとき","アップ"];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const yen=p=>p.toLocaleString("ja-JP")+"円";
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const mine=store.get("gs_mine",{no:[],yes:[]});
+
+function shape(k,col,ac){
+  const S={
+  tube:`<rect x="70" y="52" width="60" height="122" rx="14" fill="${col}" stroke="rgba(0,0,0,.12)"/><rect x="70" y="52" width="18" height="122" rx="9" fill="rgba(255,255,255,.4)"/><rect x="82" y="30" width="36" height="24" rx="5" fill="${ac}"/><rect x="84" y="96" width="32" height="40" rx="4" fill="${ac}" opacity=".7"/>`,
+  trio:`<rect x="42" y="70" width="36" height="104" rx="10" fill="#efe3d0" stroke="rgba(0,0,0,.15)"/><rect x="82" y="58" width="36" height="116" rx="10" fill="${col}" stroke="rgba(0,0,0,.15)"/><rect x="122" y="70" width="36" height="104" rx="10" fill="#e3ead9" stroke="rgba(0,0,0,.15)"/><rect x="50" y="56" width="20" height="16" rx="3" fill="${ac}"/><rect x="90" y="44" width="20" height="16" rx="3" fill="${ac}"/><rect x="130" y="56" width="20" height="16" rx="3" fill="${ac}"/><rect x="88" y="108" width="24" height="6" fill="${ac}"/>`,
+  candle:`<rect x="56" y="74" width="88" height="100" rx="10" fill="${col}"/><rect x="56" y="74" width="20" height="100" rx="8" fill="rgba(255,255,255,.12)"/><ellipse cx="100" cy="122" rx="26" ry="30" fill="${ac}"/><rect x="88" y="118" width="24" height="3" fill="${col}"/><rect x="98" y="56" width="4" height="20" fill="#3a2a22"/><path d="M100 26c10 14 10 26 0 32-10-6-10-18 0-32z" fill="#ffc93c"/>`,
+  tablet:`<rect x="44" y="78" width="112" height="96" rx="8" fill="${col}"/><rect x="44" y="78" width="112" height="16" fill="rgba(255,255,255,.15)"/><rect x="62" y="110" width="76" height="12" rx="3" fill="${ac}"/><circle cx="66" cy="62" r="14" fill="#f2f4f7" stroke="rgba(0,0,0,.12)"/><circle cx="100" cy="56" r="14" fill="#e9dff3" stroke="rgba(0,0,0,.12)"/><circle cx="134" cy="62" r="14" fill="#fbe3ea" stroke="rgba(0,0,0,.12)"/>`,
+  jar:`<rect x="52" y="82" width="96" height="92" rx="18" fill="${col}"/><rect x="56" y="62" width="88" height="24" rx="8" fill="${ac}"/><rect x="68" y="112" width="64" height="28" rx="4" fill="${ac}" opacity=".9"/><rect x="52" y="82" width="18" height="92" rx="9" fill="rgba(255,255,255,.25)"/>`,
+  towel:`<rect x="40" y="128" width="120" height="44" rx="10" fill="${col}" stroke="rgba(0,0,0,.12)"/><rect x="46" y="90" width="108" height="42" rx="10" fill="${ac}"/><rect x="46" y="90" width="108" height="8" rx="4" fill="rgba(255,255,255,.2)"/><path d="M40 156h120" stroke="rgba(0,0,0,.08)" stroke-width="4"/><rect x="88" y="66" width="24" height="28" rx="3" fill="#fff" stroke="rgba(0,0,0,.15)"/>`,
+  mug:`<path d="M52 72h84v86a18 18 0 0 1-18 18H70a18 18 0 0 1-18-18z" fill="${col}"/><path d="M136 92c30 0 30 50 0 50" fill="none" stroke="${col}" stroke-width="12"/><rect x="52" y="72" width="84" height="10" fill="${ac}" opacity=".6"/><path d="M52 82h18v94a18 18 0 0 1-18-18z" fill="rgba(255,255,255,.25)"/>`,
+  box:`<rect x="38" y="88" width="124" height="84" rx="8" fill="${col}"/><rect x="38" y="88" width="124" height="14" fill="rgba(255,255,255,.3)"/><rect x="94" y="88" width="12" height="84" fill="${ac}"/><path d="M100 88c-24-30-50-20-36 0zM100 88c24-30 50-20 36 0z" fill="${ac}"/>`,
+  can:`<rect x="44" y="70" width="34" height="104" rx="7" fill="${col}"/><rect x="83" y="70" width="34" height="104" rx="7" fill="#3d6e9a"/><rect x="122" y="70" width="34" height="104" rx="7" fill="#c7d9e8"/><rect x="44" y="110" width="112" height="20" fill="${ac}" opacity=".85"/><rect x="44" y="70" width="10" height="104" rx="5" fill="rgba(255,255,255,.35)"/>`,
+  scarf:`<path d="M54 56h92v34H54z" fill="${col}"/><path d="M108 90h30v80h-30z" fill="${col}"/><path d="M54 66h92M54 80h92M118 90v80M128 90v80" stroke="${ac}" stroke-width="3"/><path d="M54 61h92M114 90v80" stroke="#f0d36a" stroke-width="1.5"/><path d="M110 170v10M117 170v10M124 170v10M131 170v10M137 170v10" stroke="${col}" stroke-width="3"/>`,
+  ear:`<circle cx="72" cy="86" r="16" fill="none" stroke="${col}" stroke-width="5"/><circle cx="128" cy="86" r="16" fill="none" stroke="${col}" stroke-width="5"/><path d="M72 102v24M128 102v24" stroke="${col}" stroke-width="3"/><path d="M72 126l10 12-10 12-10-12z" fill="${ac}" stroke="${col}" stroke-width="2"/><path d="M128 126l10 12-10 12-10-12z" fill="${ac}" stroke="${col}" stroke-width="2"/>`,
+  ticket:`<path d="M26 78h148v24a12 12 0 0 0 0 24v24H26v-24a12 12 0 0 0 0-24z" fill="${col}"/><path d="M130 78v72" stroke="${ac}" stroke-width="3" stroke-dasharray="6 6"/><rect x="44" y="98" width="66" height="10" rx="4" fill="${ac}" opacity=".9"/><rect x="44" y="116" width="44" height="8" rx="4" fill="${ac}" opacity=".6"/>`,
+  book:`<rect x="56" y="50" width="92" height="124" rx="6" fill="${col}"/><rect x="56" y="50" width="16" height="124" rx="4" fill="rgba(0,0,0,.2)"/><rect x="84" y="80" width="48" height="8" rx="4" fill="${ac}"/><rect x="84" y="96" width="34" height="6" rx="3" fill="${ac}" opacity=".7"/>`,
+  buds:`<rect x="58" y="100" width="84" height="72" rx="30" fill="${col}" stroke="rgba(0,0,0,.2)"/><path d="M58 128h84" stroke="rgba(0,0,0,.18)"/><path d="M80 48a16 16 0 1 1 0 32v24" stroke="${col}" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M122 48a16 16 0 1 0 0 32v24" stroke="${col}" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M80 48a16 16 0 1 1 0 32M122 48a16 16 0 1 0 0 32" stroke="rgba(0,0,0,.15)" fill="none"/><circle cx="100" cy="150" r="3" fill="#7bd17b"/>`,
+  cam:`<rect x="38" y="70" width="124" height="98" rx="20" fill="${col}"/><circle cx="104" cy="120" r="30" fill="${ac}"/><circle cx="104" cy="120" r="18" fill="#4a5a6a"/><circle cx="98" cy="114" r="6" fill="#fff" opacity=".6"/><circle cx="58" cy="94" r="10" fill="${ac}"/><path d="M48 62a10 10 0 0 1 16 0M136 62a10 10 0 0 1 16 0" fill="${col}"/>`,
+  reader:`<rect x="62" y="40" width="76" height="134" rx="10" fill="${col}"/><rect x="70" y="52" width="60" height="100" rx="2" fill="${ac}"/><path d="M78 66h44M78 76h44M78 86h36M78 96h44M78 106h40M78 116h44" stroke="#8a8a8a" stroke-width="3"/>`,
+  coffee:`<rect x="40" y="66" width="44" height="60" rx="4" fill="${ac}" stroke="rgba(0,0,0,.15)"/><rect x="78" y="80" width="44" height="60" rx="4" fill="#f4efe6" stroke="rgba(0,0,0,.15)"/><rect x="116" y="94" width="44" height="60" rx="4" fill="${ac}" stroke="rgba(0,0,0,.15)"/><circle cx="62" cy="96" r="9" fill="${col}"/><circle cx="100" cy="110" r="9" fill="${col}"/><circle cx="138" cy="124" r="9" fill="${col}"/><rect x="40" y="160" width="120" height="14" rx="4" fill="${col}"/>`,
+  bouquet:`<path d="M100 172L62 96h76z" fill="${col}"/><path d="M100 172L80 96h40z" fill="rgba(255,255,255,.3)"/><circle cx="76" cy="80" r="16" fill="#e86a8a"/><circle cx="104" cy="70" r="18" fill="#ffd1dc"/><circle cx="128" cy="84" r="15" fill="#f08aa0"/><circle cx="92" cy="96" r="12" fill="#fff3c4"/><path d="M68 92c-8-10-4-20 6-16M134 94c10-8 8-18-2-16" stroke="${ac}" stroke-width="5" fill="none"/><rect x="90" y="134" width="20" height="10" fill="#fff" opacity=".8"/>`,
+  plant:`<path d="M66 128h68l-8 46H74z" fill="${ac}" stroke="rgba(0,0,0,.12)"/><path d="M96 128c-4-18 6-28 2-44M104 128c4-14 10-20 8-34" stroke="#8b6a4a" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="84" cy="74" r="16" fill="${col}"/><circle cx="112" cy="66" r="18" fill="${col}"/><circle cx="126" cy="88" r="13" fill="${col}" opacity=".85"/><circle cx="74" cy="96" r="11" fill="${col}" opacity=".85"/><circle cx="108" cy="62" r="6" fill="rgba(255,255,255,.3)"/>`,
+  teabox:`<rect x="42" y="74" width="116" height="98" rx="6" fill="${col}"/><rect x="42" y="74" width="116" height="20" fill="rgba(255,255,255,.12)"/><rect x="58" y="110" width="84" height="40" rx="4" fill="${ac}" opacity=".9"/><path d="M76 48v28M100 44v32M124 48v28" stroke="#e8e0cc" stroke-width="2"/><rect x="70" y="40" width="12" height="12" fill="${ac}"/><rect x="94" y="36" width="12" height="12" fill="#e8e0cc"/><rect x="118" y="40" width="12" height="12" fill="${ac}"/>`,
+  sake:`<path d="M82 34h36v26c18 10 22 22 22 40v70a6 6 0 0 1-6 6H66a6 6 0 0 1-6-6v-70c0-18 4-30 22-40z" fill="#d6e2d9" stroke="rgba(0,0,0,.15)"/><rect x="82" y="26" width="36" height="12" rx="3" fill="#2b2b2b"/><rect x="72" y="104" width="56" height="56" fill="${col}" stroke="${ac}" stroke-width="2"/><path d="M100 112v40M90 118h20" stroke="${ac}" stroke-width="5"/>`,
+  wine:`<path d="M60 40h16v30c12 8 14 18 14 30v70a6 6 0 0 1-6 6H52a6 6 0 0 1-6-6v-70c0-12 2-22 14-30z" fill="#c9cf9a" stroke="rgba(0,0,0,.15)"/><path d="M124 40h16v30c12 8 14 18 14 30v70a6 6 0 0 1-6 6h-32a6 6 0 0 1-6-6v-70c0-12 2-22 14-30z" fill="${ac}" stroke="rgba(0,0,0,.15)"/><rect x="58" y="32" width="20" height="14" fill="#d4af37"/><rect x="122" y="32" width="20" height="14" fill="#d4af37"/><rect x="52" y="112" width="32" height="34" fill="${col}"/><rect x="116" y="112" width="32" height="34" fill="${col}"/>`,
+  tin:`<rect x="40" y="96" width="120" height="76" rx="10" fill="${col}" stroke="rgba(0,0,0,.15)"/><ellipse cx="100" cy="96" rx="60" ry="12" fill="${col}" stroke="rgba(0,0,0,.15)"/><circle cx="100" cy="132" r="18" fill="${ac}"/><circle cx="100" cy="132" r="7" fill="${col}"/><circle cx="72" cy="68" r="16" fill="#e8d2a8"/><circle cx="128" cy="72" r="14" fill="#e0c493"/>`,
+  perfume:`<rect x="58" y="84" width="84" height="90" rx="6" fill="${col}" stroke="rgba(0,0,0,.2)"/><rect x="58" y="84" width="16" height="90" fill="rgba(255,255,255,.4)"/><rect x="88" y="62" width="24" height="24" fill="#c9c2b4"/><rect x="84" y="46" width="32" height="18" rx="3" fill="${ac}"/><rect x="72" y="112" width="56" height="34" fill="#fff" stroke="${ac}"/><path d="M80 124h40M84 134h32" stroke="${ac}" stroke-width="2"/>`,
+  card:`<rect x="46" y="70" width="108" height="80" rx="10" fill="${col}"/><rect x="46" y="70" width="108" height="24" rx="8" fill="rgba(0,0,0,.18)"/><rect x="90" y="86" width="20" height="40" rx="4" fill="${ac}"/><path d="M52 150h96" stroke="rgba(255,255,255,.2)" stroke-width="3" stroke-dasharray="4 5"/><rect x="60" y="56" width="80" height="18" rx="3" fill="#fff" stroke="rgba(0,0,0,.15)"/>`,
+  pj:`<path d="M66 44h68l24 26-14 14-10-10v52H66V74L56 84 42 70z" fill="${col}"/><path d="M66 126h68l-4 50h-24l-6-34-6 34H70z" fill="${col}"/><path d="M90 44c4 10 16 10 20 0" fill="none" stroke="${ac}" stroke-width="4"/><path d="M66 126h68" stroke="${ac}" stroke-width="4"/><circle cx="86" cy="92" r="6" fill="${ac}"/><circle cx="112" cy="104" r="6" fill="${ac}"/>`,
+  dryer:`<circle cx="86" cy="84" r="40" fill="${col}" stroke="rgba(0,0,0,.18)"/><circle cx="86" cy="84" r="18" fill="${ac}"/><rect x="118" y="70" width="40" height="28" rx="6" fill="${col}" stroke="rgba(0,0,0,.18)"/><rect x="72" y="118" width="26" height="58" rx="10" fill="${col}" stroke="rgba(0,0,0,.18)"/><circle cx="85" cy="140" r="4" fill="${ac}"/>`,
+  roller:`<rect x="80" y="84" width="40" height="88" rx="10" fill="${col}" stroke="rgba(0,0,0,.18)"/><rect x="84" y="56" width="32" height="32" rx="6" fill="${ac}"/><rect x="86" y="116" width="28" height="30" fill="#fff" opacity=".85"/><path d="M92 126h16M92 134h12" stroke="${ac}" stroke-width="2"/>`,
+  pen:`<g transform="rotate(-30 100 110)"><rect x="90" y="30" width="22" height="126" rx="6" fill="${col}"/><path d="M90 156h22l-11 28z" fill="${ac}"/><rect x="108" y="34" width="6" height="56" rx="3" fill="${ac}"/><rect x="92" y="110" width="18" height="12" rx="3" fill="#4a5a6a" opacity=".6"/></g>`,
+  cards:`<rect x="40" y="70" width="62" height="92" rx="8" fill="${ac}" transform="rotate(-12 71 116)"/><rect x="70" y="62" width="62" height="92" rx="8" fill="#fff" stroke="rgba(0,0,0,.15)"/><rect x="102" y="70" width="62" height="92" rx="8" fill="${col}" transform="rotate(12 133 116)"/><text x="101" y="122" text-anchor="middle" font-size="34" font-weight="700" fill="#1d1718">72</text>`,
+  diffuser:`<ellipse cx="100" cy="164" rx="46" ry="10" fill="rgba(0,0,0,.08)"/><path d="M58 100a42 42 0 0 1 84 0v56a6 6 0 0 1-6 6H64a6 6 0 0 1-6-6z" fill="${col}" stroke="rgba(0,0,0,.15)"/><circle cx="100" cy="102" r="20" fill="none" stroke="${ac}" stroke-width="4"/><path d="M84 52c6-8 0-14 6-22M102 48c6-8 0-14 6-22M120 52c6-8 0-14 6-22" stroke="${ac}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+  pouch:`<path d="M44 96h112l-6 76H50z" fill="${col}" stroke="rgba(0,0,0,.15)"/><path d="M60 96c0-22 80-22 80 0" fill="none" stroke="#c9a24a" stroke-width="6"/><circle cx="96" cy="76" r="5" fill="#c9a24a"/><circle cx="104" cy="76" r="5" fill="#c9a24a"/><circle cx="76" cy="124" r="13" fill="${ac}"/><circle cx="118" cy="142" r="16" fill="${ac}"/><circle cx="132" cy="112" r="8" fill="${ac}"/><circle cx="76" cy="124" r="4" fill="#1d1718"/><circle cx="118" cy="142" r="5" fill="#1d1718"/>`,
+  wallet:`<rect x="46" y="66" width="108" height="76" rx="12" fill="${col}"/><path d="M46 88h108" stroke="rgba(0,0,0,.25)" stroke-width="2"/><rect x="120" y="96" width="34" height="24" rx="8" fill="${ac}"/><circle cx="132" cy="108" r="4" fill="${col}"/><path d="M72 142v18a10 10 0 0 0 20 0v-18" fill="none" stroke="${ac}" stroke-width="5"/>`,
+  socks:`<path d="M54 36h34v70l24 22a15 15 0 0 1-22 22l-36-34z" fill="${col}" stroke="rgba(0,0,0,.18)"/><rect x="54" y="36" width="34" height="12" fill="${ac}"/><path d="M108 44h34v70l24 22a15 15 0 0 1-22 22l-36-34z" fill="${ac}"/><rect x="108" y="44" width="34" height="12" fill="${col}"/>`,
+  charger:`<rect x="34" y="122" width="132" height="44" rx="10" fill="${col}"/><rect x="44" y="52" width="58" height="72" rx="10" fill="${ac}" transform="rotate(-8 73 88)"/><circle cx="136" cy="144" r="14" fill="${ac}"/><circle cx="72" cy="144" r="9" fill="${ac}" opacity=".6"/>`,
+  watch:`<rect x="82" y="28" width="36" height="144" rx="10" fill="${col}"/><circle cx="100" cy="100" r="38" fill="#2a2a2a"/><circle cx="100" cy="100" r="30" fill="${ac}" opacity=".85"/><path d="M100 100V80M100 100l14 8" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
+  bottle:`<path d="M86 30h28v30c16 8 24 18 24 36v74a6 6 0 0 1-6 6H68a6 6 0 0 1-6-6V96c0-18 8-28 24-36z" fill="${col}" stroke="rgba(0,0,0,.15)"/><rect x="84" y="22" width="32" height="14" rx="3" fill="#2b2b2b"/><rect x="72" y="104" width="56" height="52" fill="${ac}"/><path d="M84 122h32M88 134h24" stroke="${col}" stroke-width="3"/>`,
+  glass:`<path d="M74 40h52c4 34 14 46 14 64a40 40 0 0 1-80 0c0-18 10-30 14-64z" fill="${col}" stroke="rgba(0,0,0,.2)"/><path d="M62 112a38 38 0 0 0 76 0z" fill="${ac}" opacity=".8"/><rect x="96" y="142" width="8" height="22" fill="${col}" stroke="rgba(0,0,0,.2)"/><rect x="70" y="162" width="60" height="8" rx="4" fill="${col}" stroke="rgba(0,0,0,.2)"/>`,
+  tie:`<path d="M88 30h24l-4 16 16 92-24 30-24-30 16-92z" fill="${col}"/><path d="M88 30h24l-4 16h-16z" fill="rgba(0,0,0,.25)"/><path d="M90 70l22 16M88 98l26 18M86 126l26 18" stroke="${ac}" stroke-width="5"/>`,
+  dumbbell:`<rect x="40" y="70" width="22" height="60" rx="5" fill="${col}"/><rect x="138" y="70" width="22" height="60" rx="5" fill="${col}"/><rect x="28" y="80" width="14" height="40" rx="4" fill="${col}"/><rect x="158" y="80" width="14" height="40" rx="4" fill="${col}"/><rect x="62" y="94" width="76" height="12" rx="5" fill="${ac}"/>`,
+  band:`<ellipse cx="100" cy="112" rx="62" ry="40" fill="none" stroke="${col}" stroke-width="14"/><ellipse cx="100" cy="104" rx="46" ry="26" fill="none" stroke="${ac}" stroke-width="10"/>`,
+  massager:`<rect x="40" y="62" width="110" height="40" rx="20" fill="${col}"/><circle cx="154" cy="82" r="18" fill="${ac}"/><rect x="78" y="98" width="28" height="74" rx="10" fill="${col}"/><rect x="82" y="120" width="20" height="6" fill="${ac}"/>`,
+  eyemask:`<ellipse cx="68" cy="100" rx="40" ry="26" fill="${col}"/><ellipse cx="132" cy="100" rx="40" ry="26" fill="${col}"/><rect x="60" y="86" width="80" height="24" fill="${col}"/><path d="M28 98h-12M172 98h12" stroke="${ac}" stroke-width="5"/><path d="M52 102q14 8 28 0M120 102q14 8 28 0" stroke="${ac}" stroke-width="3" fill="none"/>`,
+  pillow:`<path d="M34 80q66-30 132 0v60q-66 30-132 0z" fill="${col}" stroke="rgba(0,0,0,.12)"/><path d="M52 104q48 14 96 0" stroke="${ac}" stroke-width="3" fill="none"/>`,
+  necklace:`<path d="M52 40q48 110 96 0" fill="none" stroke="${col}" stroke-width="3"/><circle cx="100" cy="114" r="11" fill="${ac}" stroke="${col}" stroke-width="3"/>`,
+  ring:`<circle cx="100" cy="116" r="40" fill="none" stroke="${col}" stroke-width="12"/><path d="M90 72l10-14 10 14-10 10z" fill="${ac}"/>`,
+  bracelet:`<ellipse cx="100" cy="110" rx="58" ry="34" fill="none" stroke="${col}" stroke-width="10"/><circle cx="100" cy="144" r="8" fill="${ac}"/>`,
+  iron:`<rect x="58" y="40" width="24" height="134" rx="10" fill="${col}"/><rect x="92" y="46" width="24" height="128" rx="10" fill="${col}" transform="rotate(8 104 110)"/><rect x="60" y="44" width="20" height="56" rx="6" fill="${ac}"/>`,
+  mirror:`<circle cx="100" cy="86" r="48" fill="${col}"/><circle cx="100" cy="86" r="38" fill="#dfe6ea"/><path d="M84 70l20-14" stroke="#fff" stroke-width="5" stroke-linecap="round"/><rect x="92" y="132" width="16" height="44" rx="6" fill="${col}"/>`,
+  yokan:`<rect x="40" y="90" width="120" height="54" rx="6" fill="${col}"/><rect x="40" y="90" width="120" height="14" fill="rgba(255,255,255,.18)"/><rect x="40" y="128" width="120" height="16" fill="${ac}"/>`,
+  comb:`<rect x="40" y="80" width="120" height="24" rx="8" fill="${col}"/><path d="M52 104v40M64 104v40M76 104v40M88 104v40M100 104v40M112 104v40M124 104v40M136 104v40M148 104v40" stroke="${col}" stroke-width="5"/><rect x="40" y="80" width="120" height="8" rx="4" fill="${ac}"/>`,
+
+  mat:`<rect x="40" y="96" width="94" height="70" rx="4" fill="${col}" transform="skewX(-12)"/><ellipse cx="148" cy="120" rx="24" ry="46" fill="${col}"/><ellipse cx="148" cy="120" rx="16" ry="34" fill="${ac}"/><ellipse cx="148" cy="120" rx="8" ry="18" fill="${col}"/>`};
+  return S[k]||S.box;
+}
+function art(it,v){
+  const sh='<ellipse cx="100" cy="182" rx="62" ry="9" fill="rgba(0,0,0,.12)"/>';
+  const body=shape(it.k,it.col,it.ac);
+  if(v===1)return `<svg viewBox="0 0 200 200" aria-hidden="true"><rect x="0" y="150" width="200" height="50" fill="rgba(0,0,0,.05)"/><ellipse cx="80" cy="184" rx="54" ry="7" fill="rgba(0,0,0,.12)"/><g transform="translate(14,34) scale(.72)">${body}</g><rect x="128" y="128" width="54" height="50" rx="4" fill="#e23b2e"/><rect x="150" y="128" width="10" height="50" fill="#ffc93c"/><path d="M155 128c-14-18-30-12-22 0zM155 128c14-18 30-12 22 0z" fill="#ffc93c"/></svg>`;
+  if(v===2)return `<svg viewBox="45 45 110 110" aria-hidden="true">${body}</svg>`;
+  return `<svg viewBox="0 0 200 200" aria-hidden="true">${sh}${body}</svg>`;
+}
+const bgc=it=>it.col+"26";
+
+const st={name:"",occ:1,gen:0,bud:3,startN:0,myHash:"",hist:[],reasons:[],cool:0,photo:0,queue:[],left:0,cur:null};
+function ok(i){const it=ITEMS[i];if(st.gen===1&&it.g==="m")return false;if(st.gen===2&&it.g==="w")return false;return it.p<=BUD[st.bud].v*1.25;}
+function buildStarter(){const out=[],used=new Set(),all=PREF.concat(ITEMS.map((_,i)=>i));
+  for(const i of all){if(out.length>=STARTN)break;if(out.includes(i)||!ok(i)||used.has(ITEMS[i].c))continue;out.push(i);used.add(ITEMS[i].c);}
+  for(const i of all){if(out.length>=STARTN)break;if(!out.includes(i)&&ok(i))out.push(i);}
+  return out;}
+
+function scores(){
+  const cat={},tag={};
+  for(const h of st.hist){const it=ITEMS[h.id],v=VAL[h.v];cat[it.c]=cat[it.c]||{s:0,n:0};cat[it.c].s+=v;cat[it.c].n++;for(const t of it.t){tag[t]=tag[t]||{s:0,n:0};tag[t].s+=v;tag[t].n++;}}
+  return {cat,tag};
+}
+function predict(it,sc){
+  const {cat,tag}=sc||scores();
+  const c=cat[it.c],cm=c&&c.n?c.s/c.n:0;
+  const tm=it.t.map(t=>tag[t]&&tag[t].n?tag[t].s/tag[t].n:0);
+  const known=(c?.n||0)+it.t.reduce((a,t)=>a+(tag[t]?.n||0),0);
+  const nov=1/(1+(c?.n||0))+it.t.reduce((a,t)=>a+1/(1+(tag[t]?.n||0)),0)/it.t.length;
+  return {p:cm+tm.reduce((a,b)=>a+b,0)/tm.length,known,nov};
+}
+const seen=()=>new Set(st.hist.map(h=>h.id).concat(st.cur?[st.cur.id]:[]).concat(st.queue));
+const remaining=()=>{const s=seen();return ITEMS.map((_,i)=>i).filter(i=>!s.has(i)&&ok(i));};
+function pickAdaptive(){
+  const rest=remaining();if(!rest.length)return null;
+  const sc=scores();
+  const nAd=st.hist.filter(h=>h.why).length;
+  const wantNew=nAd%3===2;
+  const cand=rest.map(i=>({i,...predict(ITEMS[i],sc)}));
+  let best;
+  if(wantNew){best=cand.filter(c=>c.p>-0.4).sort((a,b)=>b.nov-a.nov||b.p-a.p)[0]||cand.sort((a,b)=>b.nov-a.nov)[0];}
+  else best=cand.sort((a,b)=>b.p-a.p||b.nov-a.nov)[0];
+  const it=ITEMS[best.i];
+  let why;
+  if(!wantNew&&best.p>0){
+    const sim=x=>(x.c===it.c?2:0)+x.t.filter(t=>it.t.includes(t)).length;
+    const ref=st.hist.filter(h=>VAL[h.v]>0).map(h=>ITEMS[h.id]).filter(x=>sim(x)>0).sort((a,b)=>sim(b)-sim(a))[0];
+    why={k:"fit",txt:"これ系、好きそう",sub:ref?`「${ref.n}」を${VNAME[st.hist.find(h=>ITEMS[h.id]===ref).v]}にしたので`:""};
+  }else{
+    const sc2=sc.cat[it.c];
+    why={k:"new",txt:"まだ聞いていないけど、どう？",sub:sc2&&sc2.n?`${it.t.slice().sort((a,b)=>(sc.tag[a]?.n||0)-(sc.tag[b]?.n||0))[0]}系はまだあまり聞いていないので`:`${it.c}はまだ聞いていないので`};
+  }
+  return {id:best.i,why};
+}
+function nextCard(){
+  if(st.queue.length)return {id:st.queue.shift(),why:null};
+  if(st.left>0){const c=pickAdaptive();if(c){st.left--;return c;}}
+  return null;
+}
+
+function cardHTML(c,back){
+  const it=ITEMS[c.id],ph=back?0:st.photo;
+  return `<div class="gc${back?" back":""}" ${back?"":'id="cur"'}>
+    <div class="art" style="background:${bgc(it)}">${art(it,ph)}
+      <div class="dots">${CAPS.map((_,i)=>`<i class="${i===ph?"on":""}"></i>`).join("")}</div>
+      ${c.why&&!back?`<span class="why-b ${c.why.k}">${esc(c.why.txt)}${c.why.sub?`<small>${esc(c.why.sub)}</small>`:""}</span>`:""}
+      <span class="cap">${CAPS[ph]}</span>
+      <span class="stamp yes">あり</span><span class="stamp no">なし</span><span class="stamp love">最高</span><span class="stamp mid">普通</span></div>
+    <div class="meta"><div class="br">${esc(it.b)}</div><h3>${esc(it.n)}</h3><p class="sd">${esc(it.s)}</p>
+      <div class="row"><span class="price">${yen(it.p)}</span><span class="tag">${esc(it.c)}</span>${it.t.map(t=>`<span class="tag">${t}</span>`).join("")}</div>
+      ${back?"":'<button class="more" id="more" aria-label="詳しい説明を見る">詳しく</button>'}</div></div>`;
+}
+function progress(){
+  const n=st.hist.length;
+  const inStarter=st.queue.length||(st.cur&&!st.cur.why);
+  let pct;
+  if(inStarter){pct=(st.startN-st.queue.length-(st.cur?1:0))/st.startN;$("pgN").textContent=`${n+1}枚目 / はじめの${st.startN}枚`;}
+  else{pct=(BATCH-st.left-(st.cur?1:0))/BATCH;$("pgN").textContent=`${n+1}枚目 / 追加${BATCH}枚`;}
+  $("pg").style.width=Math.max(0,Math.min(1,pct))*100+"%";
+}
+function renderDeck(){
+  if(!st.cur)st.cur=nextCard();
+  if(!st.cur){checkpoint();return;}
+  $("cp").classList.add("off");$("deck").classList.remove("off");$("ctl").classList.remove("off");
+  progress();
+  const peek=st.queue.length?{id:st.queue[0],why:null}:null;
+  $("deck").innerHTML=(peek?cardHTML(peek,true):"")+cardHTML(st.cur,false);
+  $("more").onclick=e=>{e.stopPropagation();openDetail();};
+  bindDrag($("cur"));
+}
+function checkpoint(){
+  const rest=remaining().length;
+  if(!rest){showRes();return;}
+  $("deck").classList.add("off");$("ctl").classList.add("off");
+  $("pg").style.width="100%";$("pgN").textContent=`${st.hist.length}枚 選びました`;
+  const s=stats();
+  $("cp").classList.remove("off");
+  $("cp").innerHTML=`<h3>ここで一区切り</h3><p>${st.hist.length}枚選んで、「${esc(s.typeName)}」っぽさが見えてきました。まとめを見るか、好みに合わせた候補をもう少し続けられます（残り${rest}品）。</p>
+   <div class="acts"><button class="btn" id="cpMore">あと${Math.min(BATCH,rest)}枚続ける</button><button class="btn ghost" id="cpRes">まとめを見る</button></div>
+   <p class="note">続きは「これ系好きそう」と「まだ聞いていないけど、どう？」を混ぜて出します。</p>`;
+  $("cpMore").onclick=more;$("cpRes").onclick=()=>showRes(false);
+}
+function more(){st.left=BATCH;$("res").classList.remove("on");$("res").innerHTML="";$("play").classList.remove("off");renderDeck();}
+function setPhoto(k){
+  st.photo=(k+3)%3;const el=$("cur");if(!el)return;const it=ITEMS[st.cur.id];
+  const a=el.querySelector(".art");a.querySelector("svg").outerHTML=art(it,st.photo);
+  a.querySelectorAll(".dots i").forEach((d,i)=>d.className=i===st.photo?"on":"");
+  a.querySelector(".cap").textContent=CAPS[st.photo];
+}
+function bindDrag(el){
+  let x0=0,y0=0,dx=0,dy=0,drag=false;
+  const S=k=>el.querySelector(".stamp."+k);
+  el.addEventListener("pointerdown",e=>{if(e.target.closest("button")||busy())return;drag=true;x0=e.clientX;y0=e.clientY;dx=dy=0;el.setPointerCapture(e.pointerId);el.style.transition="none";});
+  el.addEventListener("pointermove",e=>{if(!drag)return;dx=e.clientX-x0;dy=e.clientY-y0;
+    el.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/18}deg)`;
+    const h=Math.abs(dx)>Math.abs(dy);
+    S("yes").style.opacity=h?Math.max(0,dx/90):0;S("no").style.opacity=h?Math.max(0,-dx/90):0;
+    S("love").style.opacity=h?0:Math.max(0,-dy/90);S("mid").style.opacity=h?0:Math.max(0,dy/90);});
+  const up=e=>{if(!drag)return;drag=false;el.style.transition="transform .25s";
+    const ax=Math.abs(dx),ay=Math.abs(dy);
+    if(ax<6&&ay<6){el.style.transform="";const r=el.querySelector(".art").getBoundingClientRect();
+      if(e.clientY<=r.bottom)setPhoto(st.photo+(e.clientX<r.left+r.width/2?-1:1));else openDetail();return;}
+    if(ax>90&&ax>=ay)decide(dx>0?"yes":"no");
+    else if(ay>90)decide(dy<0?"love":"mid");
+    else{el.style.transform="";el.querySelectorAll(".stamp").forEach(s=>s.style.opacity=0);}};
+  el.addEventListener("pointerup",up);el.addEventListener("pointercancel",()=>{drag=false;el.style.transform="";});
+}
+const busy=()=>$("sheet").classList.contains("on")||$("detail").classList.contains("on");
+
+function openDetail(){
+  if(!st.cur)return;const it=ITEMS[st.cur.id];
+  const d=$("detail");
+  d.innerHTML=`<div class="dhead"><span style="font-size:13px;color:var(--sub)">${esc(it.b)}</span><button class="link" id="dClose">閉じる</button></div>
+  <div class="gal" tabindex="0" aria-label="画像">${[0,1,2].map(v=>`<div style="background:${bgc(it)}">${art(it,v)}<span class="cap">${CAPS[v]}</span></div>`).join("")}</div>
+  <div class="dbody"><h2 id="dT">${esc(it.n)}</h2>
+   <div class="row"><span class="price">${yen(it.p)}</span><span class="tag">${esc(it.c)}</span>${it.t.map(t=>`<span class="tag">${t}</span>`).join("")}</div>
+   <p>${esc(it.l)}</p>
+   <dl class="facts"><dt>内容</dt><dd>${esc(it.sz)}</dd><dt>価格</dt><dd>${yen(it.p)}（税込、12月14日確認）</dd></dl>
+   <a href="${esc(it.u)}" target="_blank" rel="noopener">公式ページで見る</a>
+   <p class="note">画像は写真の代わりのイラストです。横にスクロールすると3枚見られます。</p></div>
+  <div class="dctl">${["no","mid","yes","love"].map(v=>`<button class="b-${v}" data-v="${v}">${VNAME[v]}</button>`).join("")}</div>`;
+  d.classList.add("on");$("dClose").focus();
+  $("dClose").onclick=closeDetail;
+  d.querySelector(".dctl").onclick=e=>{const b=e.target.closest("button");if(!b)return;closeDetail();decide(b.dataset.v);};
+}
+function closeDetail(){$("detail").classList.remove("on");}
+
+let toastTimer=0,lastNo=null;
+function decide(v){
+  if(!st.cur||busy())return;
+  const el=$("cur"),it=ITEMS[st.cur.id];
+  const {p,known}=predict(it);
+  const liked=v==="yes"||v==="love";
+  const surprise=v!=="mid"&&known>=3&&st.cool<=0&&Math.abs(p)>=0.6&&(p>0)!==liked;
+  st.hist.push({id:st.cur.id,v,why:st.cur.why});st.cur=null;st.cool--;st.photo=0;
+  if(el){const dx=v==="no"?-1:v==="yes"?1:0,dy=v==="love"?-1:v==="mid"?1:0;
+    el.style.transition="transform .3s,opacity .3s";el.style.transform=`translate(${dx*520}px,${dy*520}px) rotate(${dx*24}deg)`;el.style.opacity="0";}
+  setTimeout(()=>{renderDeck();renderTrend();
+    if(surprise)ask(it,liked,true);
+    else if(v==="no")showToast(it);},230);
+}
+function showToast(it){
+  lastNo=it;$("toastT").textContent=`「${it.n}」をなしにしました`;
+  $("toast").classList.add("on");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("on"),4500);
+}
+$("toastB").onclick=()=>{$("toast").classList.remove("on");if(lastNo)ask(lastNo,false,false);};
+
+function ask(it,liked,surprised){
+  if(surprised)st.cool=5;
+  $("toast").classList.remove("on");
+  $("shT").textContent=surprised?"ちょっと意外でした":"なしにした理由";
+  $("shP").textContent=surprised?`「${it.n}」は${liked?"なし":"あり"}だと予想していました。理由をひとつ教えてください。`:`「${it.n}」がなしだった理由を、ひとつ選ぶか書いてください。`;
+  const key=liked?"yes":"no",base=liked?YES_R:NOPE_R;
+  const extra=mine[key].filter(x=>!base.includes(x));
+  $("shC").innerHTML=base.map(o=>`<button class="chip" data-r="${esc(o)}">${esc(o)}</button>`).join("")+extra.map(o=>`<button class="chip mine" data-r="${esc(o)}">${esc(o)}</button>`).join("")+`<button class="chip skip" data-r="">答えない</button>`;
+  $("shI").value="";
+  $("sheet").classList.add("on");
+  const done=r=>{if(r){st.reasons=st.reasons.filter(x=>x.n!==it.n);st.reasons.push({n:it.n,liked,r});}$("sheet").classList.remove("on");renderTrend();};
+  $("shC").onclick=e=>{const b=e.target.closest("button");if(b)done(b.dataset.r);};
+  $("shF").onsubmit=e=>{e.preventDefault();const r=$("shI").value.trim();if(!r)return;
+    if(!base.includes(r)&&!mine[key].includes(r)){mine[key].push(r);if(mine[key].length>8)mine[key].shift();store.set("gs_mine",mine);}
+    done(r);};
+  $("shC").querySelector("button").focus();
+}
+
+function pct(a,q){if(!a.length)return 0;const i=(a.length-1)*q,lo=Math.floor(i),hi=Math.ceil(i);return a[lo]+(a[hi]-a[lo])*(i-lo);}
+function nice(x){const s=x<5000?500:x<20000?1000:5000;return Math.round(x/s)*s;}
+function stats(){
+  const {cat,tag}=scores();
+  const cats=CATS.map(c=>({c,n:cat[c]?.n||0,m:cat[c]?.n?cat[c].s/cat[c].n:0})).filter(x=>x.n);
+  const like=cats.filter(x=>x.m>=0.75).sort((a,b)=>b.m-a.m);
+  const not=cats.filter(x=>x.m<=-0.5).sort((a,b)=>a.m-b.m);
+  const so=cats.filter(x=>x.m>-0.5&&x.m<0.75);
+  const tastes=Object.keys(TASTE).map(t=>({t,n:tag[t]?.n||0,m:tag[t]?.n?tag[t].s/tag[t].n:0})).filter(x=>x.n).sort((a,b)=>b.m-a.m);
+  const liked=st.hist.filter(h=>VAL[h.v]>0).map(h=>ITEMS[h.id]);
+  const lp=liked.map(x=>x.p).sort((a,b)=>a-b);
+  let lo=0,hi=0,band="まだわかりません";
+  if(lp.length){lo=nice(pct(lp,.25));hi=nice(pct(lp,.75));if(hi<=lo)hi=lo+(lo<5000?1000:3000);lo=Math.max(lo,500);band=`${lo.toLocaleString()}〜${hi.toLocaleString()}円くらい`;}
+  const top=tastes.filter(x=>x.m>0).slice(0,2);
+  const typeName=top.length?top.map(x=>TASTE[x.t].a).join("×")+"派":"まだ見えてきていません";
+  const picks=st.hist.filter(h=>VAL[h.v]>0).sort((a,b)=>VAL[b.v]-VAL[a.v]).slice(0,3).map(h=>ITEMS[h.id]);
+  const asked=CATS.filter(c=>!cat[c]);
+  return {like,so,not,tastes,top,lo,hi,band,typeName,picks,liked,asked,count:st.hist.length,ad:st.hist.filter(h=>h.why)};
+}
+const X=p=>Math.max(0,Math.min(100,(Math.log(p)-Math.log(1500))/(Math.log(65000)-Math.log(1500))*100));
+function trendHTML(s,compact,who){
+  if(!s.count)return '<p class="empty">まだデータがありません。</p>';
+  const gl=(arr,cls,h)=>`<div class="${cls}"><h4>${h}</h4><ul>${arr.length?arr.map(x=>`<li>${x.c} <span>${x.n}枚</span></li>`).join(""):'<li><span>なし</span></li>'}</ul></div>`;
+  const mx=Math.max(1,...s.tastes.map(x=>Math.abs(x.m)));
+  const col={no:"var(--nope)",mid:"var(--mid)",yes:"var(--red)",love:"var(--gold)"};
+  const fitN=s.ad.filter(h=>h.why.k==="fit"),fitHit=fitN.filter(h=>VAL[h.v]>0).length;
+  const newN=s.ad.filter(h=>h.why.k==="new"),newHit=newN.filter(h=>VAL[h.v]>0).length;
+  return `<div class="type"><small>${esc(who||"あなた")}のギフトのタイプ</small><h3>${esc(s.typeName)}</h3><p>${s.top.length?esc(s.top.map(x=>TASTE[x.t].w).join("、"))+"が好き。":"もう少しスワイプすると見えてきます。"}</p></div>
+  <div class="panel"><h3>カテゴリ</h3><div class="groups">${gl(s.like,"g1","好き")}${gl(s.so,"g2","ふつう")}${gl(s.not,"g3","いまは要らない")}</div>
+   ${s.asked.length?`<p class="note">まだ聞いていない: ${esc(s.asked.join("、"))}</p>`:""}</div>
+  <div class="panel"><h3>テイスト</h3>${s.tastes.map(x=>`<div class="div"><span>${x.t}</span><span class="t"><span class="l"><i style="width:${x.m<0?Math.round(-x.m/mx*100):0}%"></i></span><span class="r"><i style="width:${x.m>0?Math.round(x.m/mx*100):0}%"></i></span></span></div>`).join("")}<div class="axis"><span>苦手</span><span>好き</span></div></div>
+  <div class="panel"><h3>ちょうどいい価格</h3><p class="pnote">${s.liked.length?`<b>${esc(s.band)}</b>のものに「あり」が多めです。`:"まだ「あり」がありません。"}</p>
+   <div class="strip"><div class="ln"></div>${s.liked.length?`<div class="bd" style="left:${X(s.lo)}%;width:${Math.max(3,X(s.hi)-X(s.lo))}%"></div>`:""}${st.hist.map(h=>`<i class="pt" style="left:${X(ITEMS[h.id].p)}%;background:${col[h.v]}"></i>`).join("")}${[3000,10000,30000].map(t=>`<span class="tk" style="left:${X(t)}%">${t.toLocaleString()}円</span>`).join("")}</div>
+   <div class="lg"><span><i style="background:var(--gold)"></i>最高</span><span><i style="background:var(--red)"></i>あり</span><span><i style="background:var(--mid)"></i>普通</span><span><i style="background:var(--nope)"></i>なし</span></div></div>
+  ${s.ad.length?`<div class="panel"><h3>追加の候補の当たり具合</h3><div class="hit"><div><b>${fitHit}/${fitN.length}</b><small>「これ系好きそう」が当たり</small></div><div><b>${newHit}/${newN.length}</b><small>「まだ聞いていない」で新しく好き</small></div></div></div>`:""}
+  ${compact?"":`<div class="panel"><h3>理由メモ</h3>${st.reasons.length?`<ul class="why" style="padding-left:18px;margin:0">${st.reasons.map(r=>`<li>${esc(r.n)}（${r.liked?"あり":"なし"}）: <b>${esc(r.r)}</b></li>`).join("")}</ul>`:'<p class="empty">予想と違う選び方をしたときと、なしの後に「理由を書く」を押したときに残ります。</p>'}</div>`}`;
+}
+function renderTrend(){$("trend").innerHTML=trendHTML(stats(),false);}
+
+let lvl=1;
+function shareText(s){
+  const c1=s.like[0]?.c||s.so[0]?.c||"",c2=s.like[1]?.c||"";
+  const w1=s.top[0]?TASTE[s.top[0].t].w:"",w2=s.top[1]?TASTE[s.top[1].t].w:"";
+  const av=s.not[0]?.c,occ=OCC[st.occ];
+  if(lvl===0)return `最近、${w1||"ちょっといいもの"}にすごく惹かれる。${c1}とか、つい見ちゃうんだよね。`;
+  if(lvl===1)return `${occ}のこと、もし考えてくれてたら参考までに。${c1}${c2?"か"+c2:""}で、${w1||"使えるもの"}だとすごくうれしい。予算は${s.band}で十分だよ。\n（共有リンク: 試作のため仮）`;
+  return `${occ}に欲しいものの傾向です。\n・タイプ: ${s.typeName}\n・好きなカテゴリ: ${[c1,c2].filter(Boolean).join("、")}\n・テイスト: ${[w1,w2].filter(Boolean).join("、")}\n・予算の目安: ${s.band}${av?`\n・${av}は今は要らない`:""}\n（共有リンク: 試作のため仮）`;
+}
+function clearHash(){st.myHash="";if(location.hash)try{location.hash=""}catch(e){}}
+function encode(){
+  const d=ITEMS.map(()=>0);st.hist.forEach(h=>d[h.id]={no:1,mid:2,yes:3,love:4}[h.v]);
+  let p="";for(let i=0;i<d.length;i+=2)p+=(d[i]*5+(d[i+1]||0)).toString(25);
+  let nm="";try{nm=Array.from(encodeURIComponent(st.name).replace(/%([0-9A-F]{2})/g,"%$1").matchAll(/%([0-9A-F]{2})|([\s\S])/g)).map(x=>x[1]?x[1].toLowerCase():x[2].charCodeAt(0).toString(16).padStart(2,"0")).join("");}catch(e){}
+  return `r-1${st.gen}${st.bud}${st.occ}${p}-${nm}`;}
+function decode(c){
+  const m=/^r-1([0-2])([0-3])([0-3])([0-9a-o]+)-([0-9a-f]*)$/.exec(c);if(!m)return null;
+  const hist=[];[...m[4]].forEach((ch,k)=>{const n=parseInt(ch,25);[Math.floor(n/5),n%5].forEach((v,j)=>{const id=k*2+j;if(v&&ITEMS[id])hist.push({id,v:["","no","mid","yes","love"][v],why:null});});});
+  let name="";try{name=decodeURIComponent((m[5].match(/../g)||[]).map(h=>"%"+h).join(""));}catch(e){}
+  return {gen:+m[1],bud:+m[2],occ:+m[3],hist,name:name||"だれか"};}
+function loadShared(){
+  const h=location.hash.slice(1);if(!h.startsWith("r-"))return false;
+  const r=decode(h);if(!r||!r.hist.length)return false;
+  Object.assign(st,{hist:r.hist,name:r.name,occ:r.occ,gen:r.gen,bud:r.bud,reasons:[],cur:null,queue:[],left:0,myHash:h});
+  $("setup").classList.remove("on");showRes(true);return true;}
+function likedItems(){return st.hist.filter(h=>VAL[h.v]>0).sort((a,b)=>VAL[b.v]-VAL[a.v]).map(h=>ITEMS[h.id]);}
+function showRes(shared){
+  $("play").classList.add("off");
+  document.body.classList.toggle("shared",!!shared);
+  const s=stats(),r=$("res"),rest=shared?0:remaining().length,likes=likedItems().slice(0,6);let top=false;try{top=window.top===window&&/^https?:/.test(location.protocol)}catch(e){}
+  if(!shared){st.myHash=encode();try{location.hash=st.myHash}catch(e){}}
+  r.classList.add("on");
+  r.innerHTML=`<h2>${shared?`${esc(st.name)}さんの${esc(OCC[st.occ])}ギフトの好み`:`${esc(st.name)}さんの好みがまとまりました`}</h2>
+  <p class="lead">${shared?"スワイプで選んだ結果のまとめです。選ぶときの参考にどうぞ。":`${s.count}枚中、${s.liked.length}枚が「あり」か「最高」でした。`}</p>
+  ${rest?`<div class="acts" style="margin:0 0 14px"><button class="btn ghost" id="resMore">もっと続ける（残り${rest}品）</button></div>`:""}
+  ${trendHTML(s,true,shared?st.name+"さん":"")}
+  ${likes.length?`<div class="panel"><h3>「あり」「最高」にしたもの</h3><div class="picks">${likes.map(it=>`<a class="pk" href="${esc(it.u)}" target="_blank" rel="noopener"><span class="pa" style="background:${bgc(it)}">${art(it,0)}</span><span class="pt2"><small>${esc(it.b)}</small><b>${esc(it.n)}</b><em>${yen(it.p)}</em></span></a>`).join("")}</div></div>`:""}
+  ${shared?`<div class="acts"><button class="btn" id="mine">自分もやってみる</button></div>`:`
+  <div class="panel"><h3>このまとめを共有する</h3>
+   <p style="margin:0 0 8px">相手には、この画面がほぼそのまま見えます。理由メモは見えません。</p>
+   <ol class="steps"><li>このページのリンクをコピーします（下のボタン、共有ボタン、アドレスバーのどれでも）。</li><li>LINEなどで送ると、相手はリンクからこのまとめを開けます。</li></ol>
+   ${top?`<div class="acts" style="margin:6px 0"><button class="btn" id="cpLink">リンクをコピー</button></div><p class="note" id="lnN"></p>`:""}<p class="note">リンクの最後に「#r-」から始まる部分がついていれば、このまとめつきです。相手が開ける場所に置いたページで使ってください。</p></div>
+  <h3 style="font-size:17px;margin-top:6px">一緒に送る一言（任意）</h3>
+  <div class="lvl" role="group" aria-label="ヒントの濃さ">${["さりげなく","ふつう","はっきり"].map((t,i)=>`<button data-l="${i}" aria-pressed="${i===lvl}">${t}</button>`).join("")}</div>
+  <textarea id="msg" aria-label="一言メッセージ"></textarea>
+  <div class="acts"><button class="btn" id="copy">一言をコピー</button><button class="btn ghost" id="again">最初からやり直す</button></div>
+  <p class="note" id="cpN"></p>`}`;
+  if(shared){$("mine").onclick=()=>{clearHash();st.name="";st.hist=[];st.reasons=[];r.classList.remove("on");r.innerHTML="";renderTrend();setup(true);};return;}
+  const draw=()=>{$("msg").value=shareText(s);r.querySelectorAll(".lvl button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.l===lvl));};
+  draw();
+  if(rest)$("resMore").onclick=()=>{clearHash();more();};
+  r.querySelector(".lvl").onclick=e=>{const b=e.target.closest("button");if(!b)return;lvl=+b.dataset.l;draw();};
+  $("copy").onclick=()=>{navigator.clipboard.writeText($("msg").value).then(()=>{$("cpN").textContent="コピーしました。";}).catch(()=>{$("msg").select();$("cpN").textContent="コピーできなかったので、文面を選択しました。";});};
+  $("again").onclick=restart;
+  if(top)$("cpLink").onclick=()=>{navigator.clipboard.writeText(location.href).then(()=>{$("lnN").textContent="リンクをコピーしました。";}).catch(()=>{$("lnN").textContent="コピーできませんでした。アドレスバーからコピーしてください。";});};
+}
+function restart(){
+  st.hist=[];st.reasons=[];st.cool=0;st.photo=0;st.queue=buildStarter();st.startN=st.queue.length;st.left=0;st.cur=null;clearHash();document.body.classList.remove("shared");
+  $("res").classList.remove("on");$("res").innerHTML="";$("play").classList.remove("off");
+  renderDeck();renderTrend();
+}
+function setup(on){
+  $("setup").classList.toggle("on",on);$("play").classList.toggle("off",on);
+  if(on){$("res").classList.remove("on");document.body.classList.remove("shared");$("nm").value=st.name;}
+  $("occ").innerHTML=OCC.map((o,i)=>`<button data-o="${i}" aria-pressed="${i===st.occ}">${o}</button>`).join("");
+  $("gen").innerHTML=GEN.map((o,i)=>`<button data-g="${i}" aria-pressed="${i===st.gen}">${o}</button>`).join("");
+  $("bud").innerHTML=BUD.map((o,i)=>`<button data-b="${i}" aria-pressed="${i===st.bud}">${o.t}</button>`).join("");
+  $("poolN").textContent=`この条件の候補は${ITEMS.filter((_,i)=>ok(i)).length}品です。予算は少し上まで含めます。`;
+}
+const pickOpt=(k,v)=>{st.name=$("nm").value.trim();st[k]=v;setup(true);};
+$("occ").onclick=e=>{const b=e.target.closest("button");if(b)pickOpt("occ",+b.dataset.o);};
+$("gen").onclick=e=>{const b=e.target.closest("button");if(b)pickOpt("gen",+b.dataset.g);};
+$("bud").onclick=e=>{const b=e.target.closest("button");if(b)pickOpt("bud",+b.dataset.b);};
+$("edit").onclick=()=>setup(true);
+$("go").onclick=()=>{st.name=$("nm").value.trim()||"あなた";$("whoN").textContent=st.name;$("whoO").textContent=OCC[st.occ];setup(false);restart();};
+$("ctl").onclick=e=>{const b=e.target.closest("button[data-v]");if(b)decide(b.dataset.v);};
+$("undo").onclick=()=>{
+  if(!st.hist.length||busy())return;
+  if(st.cur){if(st.cur.why)st.left++;else st.queue.unshift(st.cur.id);}
+  const h=st.hist.pop();st.cur={id:h.id,why:h.why};st.photo=0;
+  st.reasons=st.reasons.filter(r=>r.n!==ITEMS[h.id].n);$("toast").classList.remove("on");renderDeck();renderTrend();};
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){closeDetail();$("sheet").classList.remove("on");return;}
+  if($("play").classList.contains("off")||busy()||!st.cur||(e.target.matches&&e.target.matches("input,textarea")))return;
+  const m={ArrowRight:"yes",ArrowLeft:"no",ArrowUp:"love",ArrowDown:"mid"}[e.key];
+  if(m){e.preventDefault();decide(m);}
+});
+
+renderTrend();
+if(!loadShared())setup(true);
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(h&&h!==st.myHash)loadShared();});
+}
+
+</script>
+</body>
+</html>
